@@ -60,6 +60,23 @@
         .chat-row.user-row { justify-content: flex-end; }
         .chat-row.assistant-row { justify-content: flex-start; }
         .chat-meta { font-size: 11px; color: #999; margin-top: 2px; }
+        
+        .hamburger { display: none; background: none; border: none; color: white; font-size: 24px; cursor: pointer; margin-right: 12px; }
+        .overlay { display: none; position: fixed; top: 56px; left: 0; width: 100%; height: calc(100vh - 56px); background: rgba(0,0,0,0.5); z-index: 999; }
+        .overlay.show { display: block; }
+        .nav-left { display: flex; align-items: center; overflow: hidden; }
+        
+        @media (max-width: 768px) {
+            .navbar { padding: 0 16px; }
+            .navbar h1 { font-size: 15px; }
+            .hamburger { display: block; }
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.open { transform: translateX(0); }
+            .main { margin-left: 0; padding: 16px; width: 100%; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .card { padding: 16px; overflow-x: auto; }
+            table { min-width: 600px; } /* Prevent tables from squishing */
+        }
     </style>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script>
@@ -80,13 +97,19 @@
 </head>
 <body>
 <nav class="navbar">
-    <h1>🤖 AI Support Bot — Admin Panel</h1>
+    <div class="nav-left">
+        {% if request.cookies.get('admin_token') %}
+        <button class="hamburger" onclick="toggleSidebar()">☰</button>
+        {% endif %}
+        <h1>🤖 AI Support Bot — Admin Panel</h1>
+    </div>
     {% if request.cookies.get('admin_token') %}
     <a href="/admin/logout">Chiqish →</a>
     {% endif %}
 </nav>
 
 {% if request.cookies.get('admin_token') %}
+<div class="overlay" onclick="toggleSidebar()"></div>
 <div class="sidebar">
     <div class="section-title">Bosh sahifa</div>
     <a href="/admin/" {% if request.url.path == '/admin/' %}class="active"{% endif %}>📊 Dashboard</a>
@@ -111,5 +134,15 @@
 <div class="main">
     {% block content %}{% endblock %}
 </div>
+<script>
+    function toggleSidebar() {
+        var sidebar = document.querySelector('.sidebar');
+        var overlay = document.querySelector('.overlay');
+        if (sidebar && overlay) {
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('show');
+        }
+    }
+</script>
 </body>
 </html>
