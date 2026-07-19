@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}⚠️ Tizimni Tozalash — Factory Reset{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>⚠️ Tizimni To'liq Tozalash</h1>
+</div>
+
+{% if error %}
+<div class="alert alert-error">{{ error }}</div>
+{% endif %}
+
+<!-- Ogohlantirish bloki -->
+<div class="card" style="border-left: 5px solid #e74c3c; background: #fff5f5;">
+    <h2 style="color: #c0392b;">🚨 DIQQAT! Bu amal qaytarib bo'lmaydi!</h2>
+    <p style="font-size: 14px; color: #555; margin-bottom: 18px;">
+        Ushbu tugma <strong>barcha ma'lumotlarni</strong> bazadan to'liq o'chiradi va tizimni yangi mijozga 
+        topshirishga tayyor holga keltiradi.
+    </p>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+        <!-- O'chiriladigan narsalar -->
+        <div style="padding: 16px; background: #fdecea; border-radius: 10px; border: 1px solid #f5c6cb;">
+            <div style="font-weight: 700; color: #c0392b; margin-bottom: 10px; font-size: 15px;">
+                🗑️ O'CHIRILADI:
+            </div>
+            <ul style="margin: 0; padding-left: 18px; color: #555; line-height: 1.8;">
+                <li>Barcha foydalanuvchilar va suhbatlar</li>
+                <li>Barcha buyurtmalar</li>
+                <li>Knowledge Base (mahsulotlar)</li>
+                <li>Operator murojaatlari (escalations)</li>
+                <li>Reklama tarixi (broadcasts)</li>
+                <li><strong>Bot tokeni va API kaliti</strong></li>
+                <li>Barcha audit loglar</li>
+                <li>Rasm va media fayllar</li>
+            </ul>
+        </div>
+
+        <!-- Saqlanadigan narsalar -->
+        <div style="padding: 16px; background: #d4edda; border-radius: 10px; border: 1px solid #c3e6cb;">
+            <div style="font-weight: 700; color: #155724; margin-bottom: 10px; font-size: 15px;">
+                ✅ SAQLANADI:
+            </div>
+            <ul style="margin: 0; padding-left: 18px; color: #555; line-height: 1.8;">
+                <li>Admin panel paroli</li>
+                <li>Login imkoniyati</li>
+            </ul>
+
+            <div style="margin-top: 14px; padding: 12px; background: #fff3cd; border-radius: 8px; border: 1px solid #ffc107;">
+                <div style="font-weight: 700; color: #856404; margin-bottom: 6px;">📥 AVVAL BACKUP:</div>
+                <p style="margin: 0; font-size: 13px; color: #555;">
+                    Tozalashdan <strong>oldin</strong> barcha ma'lumotlar Excel fayl sifatida 
+                    avtomatik yuklab beriladi. Faylni xavfsiz joyga saqlang!
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bosqichlar -->
+<div class="card">
+    <h2>📋 Jarayon bosqichlari:</h2>
+    <ol style="line-height: 2.2; color: #444; font-size: 14px; padding-left: 20px;">
+        <li>Parolni tasdiqlaysiz</li>
+        <li><strong>Excel backup fayli</strong> avtomatik yuklab olinadi (barcha ma'lumotlar)</li>
+        <li>Barcha jadvallar tozalanadi</li>
+        <li>Bot to'xtatiladi</li>
+        <li>Login sahifasiga yo'naltirilasiz (qayta sozlash uchun)</li>
+    </ol>
+</div>
+
+<!-- Parol tasdiqlash formasi -->
+<div class="card" style="border-left: 5px solid #e74c3c;">
+    <h2 style="color: #e74c3c;">🔐 Parol bilan tasdiqlang</h2>
+    <p style="font-size: 13px; color: #777; margin-bottom: 16px;">
+        Davom etish uchun admin panel parolini kiriting:
+    </p>
+
+    <form id="resetForm" method="POST" action="/admin/factory-reset/execute"
+          onsubmit="return confirmReset()">
+        <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+            <input
+                type="password"
+                name="confirm_password"
+                id="confirmPassword"
+                placeholder="Admin panel paroli"
+                required
+                style="flex: 1; min-width: 200px; border: 2px solid #e74c3c;"
+            >
+            <button type="submit" class="btn btn-danger" id="resetBtn"
+                    style="white-space: nowrap;">
+                ⚠️ TASDIQLASH VA TOZALASH
+            </button>
+        </div>
+        <small style="display: block; margin-top: 8px; color: #999;">
+            ⚡ Tugma bosilganda avval Excel backup yuklab olinadi, keyin tozalanadi
+        </small>
+    </form>
+
+    <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #eee;">
+        <a href="/admin/bot-settings" class="btn btn-secondary">← Bekor qilish</a>
+    </div>
+</div>
+
+<script>
+function confirmReset() {
+    var pwd = document.getElementById('confirmPassword').value;
+    if (!pwd) {
+        alert('Iltimos, parolni kiriting!');
+        return false;
+    }
+
+    var confirmed = confirm(
+        '⚠️ OXIRGI OGOHLANTIRISH!\n\n' +
+        'Siz haqiqatan ham:\n' +
+        '• Barcha foydalanuvchi ma\'lumotlarini\n' +
+        '• Knowledge Base yozuvlarini\n' +
+        '• Bot tokenini va API kalitini\n' +
+        '• Barcha buyurtma va suhbatlarni\n\n' +
+        'O\'CHIRISHNI tasdiqlaysizmi?\n\n' +
+        'Bu amal QAYTARIB BO\'LMAYDI!\n' +
+        '(Backup fayl avtomatik yuklanadi)'
+    );
+
+    if (!confirmed) return false;
+
+    var btn = document.getElementById('resetBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ Backup yaratilmoqda...';
+    btn.style.opacity = '0.7';
+
+    return true;
+}
+</script>
+
+{% endblock %}

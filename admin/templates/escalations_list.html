@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Murojаatlar{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>🔔 Operator murojаatlari</h1>
+</div>
+
+{% if success %}
+<div class="alert alert-success">✅ {{ success }}</div>
+{% endif %}
+
+<!-- Filter -->
+<div class="card" style="padding:16px;">
+    <form method="GET" action="/admin/escalations" style="display:flex; gap:10px; align-items:center;">
+        <label style="font-size:13px; white-space:nowrap;">Status bo'yicha filter:</label>
+        <select name="filter_status" style="width:200px;">
+            <option value="">Barchasi</option>
+            {% for s in statuses %}
+            <option value="{{ s }}" {% if filter_status == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        {% if filter_status %}
+        <a href="/admin/escalations" class="btn btn-secondary btn-sm">Tozalash</a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="card">
+    {% if escalations %}
+    {% for esc in escalations %}
+    <div style="border:1px solid #e8e8e8; border-radius:8px; padding:16px; margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
+            <div>
+                <strong>Murojaatchi:</strong>
+                <code style="background:#f0f2f5; padding:2px 6px; border-radius:4px;">{{ esc.user_id }}</code>
+                <a href="/admin/users/{{ esc.user_id }}" class="btn btn-secondary btn-sm" style="margin-left:8px;">💬 Tarixi</a>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <span class="badge badge-{{ esc.status.value }}">{{ esc.status.value }}</span>
+                <span style="font-size:12px; color:#888;">{{ esc.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+            </div>
+        </div>
+
+        <div style="background:#f8f9fa; padding:10px; border-radius:6px; margin-bottom:10px;">
+            <strong style="font-size:12px; color:#666;">Foydalanuvchi xabari:</strong>
+            <p style="margin-top:4px; font-size:14px;">{{ esc.user_message }}</p>
+        </div>
+
+        {% if esc.operator_reply %}
+        <div style="background:#d4edda; padding:10px; border-radius:6px; margin-bottom:10px;">
+            <strong style="font-size:12px; color:#155724;">Operator javobi:</strong>
+            <p style="margin-top:4px; font-size:14px; color:#155724;">{{ esc.operator_reply }}</p>
+        </div>
+        {% endif %}
+
+        {% if esc.status.value != 'resolved' %}
+        <form method="POST" action="/admin/escalations/{{ esc.id }}/reply">
+            <div style="display:flex; gap:10px; align-items:flex-end;">
+                <div style="flex:1;">
+                    <label style="font-size:12px; color:#666; display:block; margin-bottom:4px;">Javob yozing:</label>
+                    <textarea name="reply_text" rows="2" placeholder="Foydalanuvchiga javobingizni yozing..." required style="width:100%"></textarea>
+                </div>
+                <button type="submit" class="btn btn-success" style="white-space:nowrap;">📨 Yuborish</button>
+            </div>
+        </form>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% else %}
+    <p style="color:#888; text-align:center; padding:30px;">
+        {% if filter_status %}Tanlangan statusda murojаat yo'q.{% else %}Hali murojаat yo'q.{% endif %}
+    </p>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Sozlamalar{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>⚙️ Sozlamalar</h1>
+</div>
+
+{% if success %}
+<div class="alert alert-success">✅ {{ success }}</div>
+{% endif %}
+
+<div class="card">
+    <h2>🤖 System Prompt</h2>
+    <p style="font-size:13px; color:#666; margin-bottom:16px;">
+        System prompt — botning "shaxsiyati" va ko'rsatmalari. 
+        Bu matn har bir OpenAI so'roviga qo'shiladi. 
+        Har bir mijoz uchun o'zgartirishingiz mumkin.
+    </p>
+    <form method="POST" action="/admin/settings">
+        <div class="form-group">
+            <label>System Prompt *</label>
+            <textarea name="system_prompt" rows="12" required
+                placeholder="Masalan: Sen [Kompaniya nomi] AI yordamchisisisan. Mahsulotlarimiz haqida savollarga javob berasan...">{{ system_prompt }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-success">💾 Saqlash</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>💡 System Prompt misollar</h2>
+    <div style="font-size:13px; line-height:1.8; color:#555;">
+        <p><b>E-commerce do'kon uchun:</b></p>
+        <blockquote style="background:#f8f9fa; padding:10px 14px; border-left:3px solid #3498db; margin:8px 0; border-radius:0 6px 6px 0;">
+            Sen [Do'kon nomi] onlayn do'konining AI yordamchisisisan. Mahsulotlar, narxlar, yetkazib berish va qaytarish siyosati haqida yordam berasan. Javoblarni o'zbek tilida, do'stona va qisqa yoz.
+        </blockquote>
+        <p><b>SaaS xizmat uchun:</b></p>
+        <blockquote style="background:#f8f9fa; padding:10px 14px; border-left:3px solid #2ecc71; margin:8px 0; border-radius:0 6px 6px 0;">
+            Sen [Kompaniya] texnik qo'llab-quvvatlash botisan. Foydalanuvchilarga dasturiy ta'minot bilan bog'liq savollarida yordam ber. Agar texnik muammo murakkab bo'lsa, "Sizni mutaxassisga ulayapman" de.
+        </blockquote>
+    </div>
+</div>
+{% endblock %}

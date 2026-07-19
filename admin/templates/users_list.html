@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Foydalanuvchilar{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>👥 Foydalanuvchilar</h1>
+        <span style="font-size:13px; color:#666;">Jami: {{ user_ids|length }} ta</span>
+    </div>
+    <a href="/admin/users/export" class="btn btn-success">📊 Excelga yuklab olish</a>
+</div>
+
+<div class="card">
+    {% if user_ids %}
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Telegram User ID</th>
+                <th>Amallar</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for uid in user_ids %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td>
+                    <code style="background:#f0f2f5; padding:2px 8px; border-radius:4px;">{{ uid }}</code>
+                </td>
+                <td>
+                    <a href="/admin/users/{{ uid }}" class="btn btn-primary btn-sm">💬 Suhbat tarixi</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color:#888; text-align:center; padding:30px;">Hali birorta foydalanuvchi yo'q.</p>
+    {% endif %}
+</div>
+{% endblock %}

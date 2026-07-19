@@ -1,0 +1,3 @@
+# Bu fayl data/ papkasini git'da saqlash uchun
+# SQLite fayli shu yerda yaratiladi (local development)
+# Railway'da Volume /app/data/ ga mount qilinadi

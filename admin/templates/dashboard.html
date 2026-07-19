@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📊 Dashboard</h1>
+    <span style="font-size:13px; color:#666;">Salom, <b>{{ admin }}</b> 👋</span>
+</div>
+
+{% if not bot_configured %}
+<div style="background:#fff3cd; border:1px solid #ffc107; border-radius:10px; padding:16px 20px; margin-bottom:20px; display:flex; align-items:center; gap:14px;">
+    <span style="font-size:24px;">⚠️</span>
+    <div>
+        <strong>Bot hali sozlanmagan!</strong><br>
+        <span style="font-size:13px; color:#666;">Bot tokenini va AI kalitini kiritish uchun Sozlash Sehrgariga o'ting.</span>
+    </div>
+    <a href="/admin/wizard?step=1" style="margin-left:auto; background:#ffc107; color:#333; padding:8px 18px; border-radius:8px; text-decoration:none; font-weight:600; white-space:nowrap;">🚀 Sozlash Sehrgari →</a>
+</div>
+{% endif %}
+
+<div class="stats-grid">
+    <div class="stat-card blue">
+        <div class="value">{{ total_users }}</div>
+        <div class="label">Foydalanuvchilar</div>
+    </div>
+    <div class="stat-card green">
+        <div class="value">{{ total_kb }}</div>
+        <div class="label">Knowledge Base</div>
+    </div>
+    <div class="stat-card orange">
+        <div class="value">{{ pending_escalations }}</div>
+        <div class="label">Kutilayotgan murojаatlar</div>
+    </div>
+    <div class="stat-card red">
+        <div class="value">{{ pending_orders }}</div>
+        <div class="label">Tasdiq kutgan buyurtmalar</div>
+    </div>
+    <div class="stat-card blue">
+        <div class="value">{{ total_orders }}</div>
+        <div class="label">Jami buyurtmalar</div>
+    </div>
+</div>
+
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+    <div class="card">
+        <h2>⚡ Tezkor harakatlar</h2>
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
+            <a href="/admin/orders?filter_status=tolov_yuborildi" class="btn btn-success">💳 Tasdiq kutgan buyurtmalar</a>
+            <a href="/admin/knowledge" class="btn btn-primary">📚 Knowledge Base</a>
+            <a href="/admin/escalations?filter_status=pending" class="btn btn-warning">🔔 Kutilayotgan murojаatlar</a>
+            <a href="/admin/settings" class="btn btn-secondary">⚙️ System prompt</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>📖 Buyurtma buyruqlari (bot orqali)</h2>
+        <div style="font-size:13px; line-height:2; color:#555;">
+            <code>/tasdiqla 5</code> — Buyurtma #5 ni tasdiqlash<br>
+            <code>/radet 5 sabab</code> — Buyurtma #5 ni rad etish<br>
+            <code>/reply USER_ID matn</code> — Foydalanuvchiga javob<br>
+            <br>
+            <b>Admin panel orqali:</b> "Buyurtmalar" bo'limiga o'ting.
+        </div>
+    </div>
+</div>
+{% endblock %}

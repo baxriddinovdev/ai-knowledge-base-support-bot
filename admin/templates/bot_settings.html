@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block title %}Bot Sozlamalari{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>🔐 Bot Sozlamalari</h1>
+</div>
+
+{% if success %}
+<div class="alert alert-success">✅ {{ success }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-error">❌ {{ error }}</div>
+{% endif %}
+
+<!-- Asosiy sozlamalar -->
+<div class="card">
+    <h2>📋 Asosiy sozlamalar</h2>
+    <p style="font-size:13px; color:#666; margin-bottom:18px;">
+        Har bir kalit yonidagi <b>✏️ Tahrirlash</b> tugmasini bosib o'zgartiring. Boshqa qiymatlar o'zgarmaydi.
+    </p>
+
+    <!-- BOT_TOKEN -->
+    <div style="display:flex; align-items:center; gap:12px; padding:14px; background:#f8f9fa; border-radius:8px; margin-bottom:10px;">
+        <div style="flex:1;">
+            <div style="font-weight:600; font-size:14px;">🤖 BOT_TOKEN</div>
+            <div style="font-size:13px; color:#666; margin-top:2px;">
+                {% if masked.get('BOT_TOKEN') %}
+                    <code>{{ masked['BOT_TOKEN'] }}</code>
+                    <span class="badge badge-resolved" style="margin-left:8px;">✅ Saqlangan</span>
+                {% else %}
+                    <span class="badge badge-pending">⚠️ Kiritilmagan</span>
+                {% endif %}
+            </div>
+        </div>
+        <button onclick="toggleEdit('bot_token')" class="btn btn-secondary btn-sm">✏️ Tahrirlash</button>
+    </div>
+    <div id="edit_bot_token" style="display:none; padding:12px; background:#fff; border:1px solid #ddd; border-radius:8px; margin-bottom:10px;">
+        <form method="POST" action="/admin/bot-settings/update-one">
+            <input type="hidden" name="field" value="bot_token">
+            <div style="display:flex; gap:10px; align-items:center;">
+                <input type="password" name="value" placeholder="@BotFather dan olingan yangi token" style="flex:1;">
+                <button type="submit" class="btn btn-success btn-sm">💾 Saqlash</button>
+                <button type="button" onclick="toggleEdit('bot_token')" class="btn btn-secondary btn-sm">Bekor</button>
+            </div>
+            <small style="color:#888; display:block; margin-top:6px;">@BotFather da /mybot → token</small>
+        </form>
+    </div>
+
+    <!-- AI_PROVIDER -->
+    <div style="display:flex; align-items:center; gap:12px; padding:14px; background:#f8f9fa; border-radius:8px; margin-bottom:10px;">
+        <div style="flex:1;">
+            <div style="font-weight:600; font-size:14px;">🔌 AI_PROVIDER</div>
+            <div style="font-size:13px; color:#666; margin-top:2px;">
+                {% if masked.get('AI_PROVIDER') %}
+                    <code>{{ masked['AI_PROVIDER'] }}</code>
+                    <span class="badge badge-resolved" style="margin-left:8px;">✅ Saqlangan</span>
+                {% else %}
+                    <span class="badge badge-pending">⚠️ Kiritilmagan (standart: groq)</span>
+                {% endif %}
+            </div>
+        </div>
+        <button onclick="toggleEdit('ai_provider')" class="btn btn-secondary btn-sm">✏️ Tahrirlash</button>
+    </div>
+    <div id="edit_ai_provider" style="display:none; padding:12px; background:#fff; border:1px solid #ddd; border-radius:8px; margin-bottom:10px;">
+        <form method="POST" action="/admin/bot-settings/update-one">
+            <input type="hidden" name="field" value="ai_provider">
+            <div style="display:flex; gap:10px; align-items:center;">
+                <select name="value" style="flex:1; padding:8px;">
+                    <option value="groq">Groq (tez, tekin)</option>
+                    <option value="openai">OpenAI (ChatGPT)</option>
+                    <option value="gemini">Google Gemini</option>
+                    <option value="custom">Boshqa (Custom OpenAI API)</option>
+                </select>
+                <button type="submit" class="btn btn-success btn-sm">💾 Saqlash</button>
+                <button type="button" onclick="toggleEdit('ai_provider')" class="btn btn-secondary btn-sm">Bekor</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- AI_API_KEY -->
+    <div style="display:flex; align-items:center; gap:12px; padding:14px; background:#f8f9fa; border-radius:8px; margin-bottom:10px;">
+        <div style="flex:1;">
+            <div style="font-weight:600; font-size:14px;">🔑 AI_API_KEY</div>
+            <div style="font-size:13px; color:#666; margin-top:2px;">
+                {% if masked.get('AI_API_KEY') %}
+                    <code>{{ masked['AI_API_KEY'] }}</code>
+                    <span class="badge badge-resolved" style="margin-left:8px;">✅ Saqlangan</span>
+                {% elif masked.get('GROQ_API_KEY') %}
+                    <code>Eski GROQ_API_KEY ishlatilyapti</code>
+                {% else %}
+                    <span class="badge badge-pending">⚠️ Kiritilmagan</span>
+                {% endif %}
+            </div>
+        </div>
+        <button onclick="toggleEdit('ai_api_key')" class="btn btn-secondary btn-sm">✏️ Tahrirlash</button>
+    </div>
+    <div id="edit_ai_api_key" style="display:none; padding:12px; background:#fff; border:1px solid #ddd; border-radius:8px; margin-bottom:10px;">
+        <form method="POST" action="/admin/bot-settings/update-one">
+            <input type="hidden" name="field" value="ai_api_key">
+            <div style="display:flex; gap:10px; align-items:center;">
+                <input type="password" name="value" placeholder="gsk_... yoki sk-..." style="flex:1;">
+                <button type="submit" class="btn btn-success btn-sm">💾 Saqlash</button>
+                <button type="button" onclick="toggleEdit('ai_api_key')" class="btn btn-secondary btn-sm">Bekor</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- AI_MODEL -->
+    <div style="display:flex; align-items:center; gap:12px; padding:14px; background:#f8f9fa; border-radius:8px; margin-bottom:10px;">
+        <div style="flex:1;">
+            <div style="font-weight:600; font-size:14px;">🧠 AI_MODEL</div>
+            <div style="font-size:13px; color:#666; margin-top:2px;">
+                {% if masked.get('AI_MODEL') %}
+                    <code>{{ masked['AI_MODEL'] }}</code>
+                    <span class="badge badge-resolved" style="margin-left:8px;">✅ Saqlangan</span>
+                {% else %}
+                    <span class="badge badge-pending">⚠️ Kiritilmagan (standart: llama-3.3-70b-versatile)</span>
+                {% endif %}
+            </div>
+        </div>
+        <button onclick="toggleEdit('ai_model')" class="btn btn-secondary btn-sm">✏️ Tahrirlash</button>
+    </div>
+    <div id="edit_ai_model" style="display:none; padding:12px; background:#fff; border:1px solid #ddd; border-radius:8px; margin-bottom:10px;">
+        <form method="POST" action="/admin/bot-settings/update-one">
+            <input type="hidden" name="field" value="ai_model">
+            <div style="display:flex; gap:10px; align-items:center;">
+                <input type="text" name="value" placeholder="masalan: gemini-1.5-flash" style="flex:1;">
+                <button type="submit" class="btn btn-success btn-sm">💾 Saqlash</button>
+                <button type="button" onclick="toggleEdit('ai_model')" class="btn btn-secondary btn-sm">Bekor</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- AI_BASE_URL (Custom) -->
+    <div style="display:flex; align-items:center; gap:12px; padding:14px; background:#f8f9fa; border-radius:8px; margin-bottom:10px;">
+        <div style="flex:1;">
+            <div style="font-weight:600; font-size:14px;">🔗 AI_BASE_URL (faqat "custom" uchun)</div>
+            <div style="font-size:13px; color:#666; margin-top:2px;">
+                {% if masked.get('AI_BASE_URL') %}
+                    <code>{{ masked['AI_BASE_URL'] }}</code>
+                {% else %}
+                    <code>Kiritilmagan</code>
+                {% endif %}
+            </div>
+        </div>
+        <button onclick="toggleEdit('ai_base_url')" class="btn btn-secondary btn-sm">✏️ Tahrirlash</button>
+    </div>
+    <div id="edit_ai_base_url" style="display:none; padding:12px; background:#fff; border:1px solid #ddd; border-radius:8px; margin-bottom:10px;">
+        <form method="POST" action="/admin/bot-settings/update-one">
+            <input type="hidden" name="field" value="ai_base_url">
+            <div style="display:flex; gap:10px; align-items:center;">
+                <input type="text" name="value" placeholder="https://api.boshqa.com/v1" style="flex:1;">
+                <button type="submit" class="btn btn-success btn-sm">💾 Saqlash</button>
+                <button type="button" onclick="toggleEdit('ai_base_url')" class="btn btn-secondary btn-sm">Bekor</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ADMIN_CHAT_ID -->
+    <div style="display:flex; align-items:center; gap:12px; padding:14px; background:#f8f9fa; border-radius:8px; margin-bottom:10px;">
+        <div style="flex:1;">
+            <div style="font-weight:600; font-size:14px;">👤 ADMIN_CHAT_ID</div>
+            <div style="font-size:13px; color:#666; margin-top:2px;">
+                {% if masked.get('ADMIN_CHAT_ID') %}
+                    <code>{{ masked['ADMIN_CHAT_ID'] }}</code>
+                    <span class="badge badge-resolved" style="margin-left:8px;">✅ Saqlangan</span>
+                {% else %}
+                    <span class="badge badge-pending">⚠️ Kiritilmagan</span>
+                {% endif %}
+            </div>
+        </div>
+        <button onclick="toggleEdit('admin_chat_id')" class="btn btn-secondary btn-sm">✏️ Tahrirlash</button>
+    </div>
+    <div id="edit_admin_chat_id" style="display:none; padding:12px; background:#fff; border:1px solid #ddd; border-radius:8px; margin-bottom:10px;">
+        <form method="POST" action="/admin/bot-settings/update-one">
+            <input type="hidden" name="field" value="admin_chat_id">
+            <div style="display:flex; gap:10px; align-items:center;">
+                <input type="text" name="value" placeholder="Telegram ID raqami (masalan: 123456789)" style="flex:1;">
+                <button type="submit" class="btn btn-success btn-sm">💾 Saqlash</button>
+                <button type="button" onclick="toggleEdit('admin_chat_id')" class="btn btn-secondary btn-sm">Bekor</button>
+            </div>
+            <small style="color:#888; display:block; margin-top:6px;">@userinfobot ga /start yuboring → ID raqamni oling</small>
+        </form>
+    </div>
+
+    <!-- REQUIRED_CHANNELS -->
+    <div style="display:flex; align-items:center; gap:12px; padding:14px; background:#f8f9fa; border-radius:8px; margin-bottom:10px;">
+        <div style="flex:1;">
+            <div style="font-weight:600; font-size:14px;">📢 Majburiy kanallar</div>
+            <div style="font-size:13px; color:#666; margin-top:2px;">
+                {% if required_channels %}
+                    <span style="color:#27ae60;">✅ {{ required_channels }}</span>
+                {% else %}
+                    <span style="color:#e74c3c;">⭕ O'rnatilmagan (hammaga ochiq)</span>
+                {% endif %}
+            </div>
+        </div>
+        <button onclick="toggleEdit('required_channels')" class="btn btn-secondary btn-sm">✏️ Tahrirlash</button>
+    </div>
+    <div id="edit_required_channels" style="display:none; padding:12px; background:#fff; border:1px solid #ddd; border-radius:8px; margin-bottom:10px;">
+        <form method="POST" action="/admin/bot-settings/update-one">
+            <input type="hidden" name="field" value="required_channels">
+            <div style="display:flex; gap:10px; align-items:center;">
+                <input type="text" name="value" value="{{ required_channels }}" placeholder="@kanal1, @kanal2 (bo'sh = o'chirish)" style="flex:1;">
+                <button type="submit" class="btn btn-success btn-sm">💾 Saqlash</button>
+                <button type="button" onclick="toggleEdit('required_channels')" class="btn btn-secondary btn-sm">Bekor</button>
+            </div>
+            <small style="color:#888; display:block; margin-top:6px;">Bo'sh qoldirilsa — majburiy obuna o'chadi</small>
+        </form>
+    </div>
+
+    <!-- ADMIN_PANEL_PASSWORD -->
+    <div style="display:flex; align-items:center; gap:12px; padding:14px; background:#f8f9fa; border-radius:8px; margin-bottom:4px;">
+        <div style="flex:1;">
+            <div style="font-weight:600; font-size:14px;">🔑 Admin panel paroli</div>
+            <div style="font-size:13px; color:#666; margin-top:2px;">Login: <code>admin</code> | Parol: yashirilgan</div>
+        </div>
+        <button onclick="toggleEdit('admin_password')" class="btn btn-secondary btn-sm">✏️ Tahrirlash</button>
+    </div>
+    <div id="edit_admin_password" style="display:none; padding:12px; background:#fff; border:1px solid #ddd; border-radius:8px;">
+        <form method="POST" action="/admin/bot-settings/update-one">
+            <input type="hidden" name="field" value="admin_password">
+            <div style="display:flex; gap:10px; align-items:center;">
+                <input type="password" name="value" placeholder="Yangi parol (kamida 6 belgi)" style="flex:1;">
+                <button type="submit" class="btn btn-success btn-sm">💾 Saqlash</button>
+                <button type="button" onclick="toggleEdit('admin_password')" class="btn btn-secondary btn-sm">Bekor</button>
+            </div>
+            <small style="color:#888; display:block; margin-top:6px;">Bu parol bilan <code>http://localhost:8000/admin/login</code> ga kiriladi</small>
+        </form>
+    </div>
+</div>
+
+<!-- Ma'lumotlarni tozalash (Reset) -->
+<div class="card" style="border-left:4px solid #e74c3c;">
+    <h2 style="color:#e74c3c;">🗑️ Ma'lumotlarni tozalash</h2>
+    <p style="font-size:13px; color:#666; margin-bottom:14px;">
+        Botni yangi mijozga topshirishdan oldin eski ma'lumotlarni tozalash uchun. 
+        Sozlamalar (token, API key) <b>o'zgarmaydi</b> — faqat foydalanuvchi ma'lumotlari o'chadi.
+    </p>
+    
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px;">
+        <div style="padding:12px; background:#fff3cd; border-radius:8px; font-size:13px;">
+            <div style="font-weight:600; margin-bottom:4px;">🗑️ Tozalanadi:</div>
+            <ul style="margin:0; padding-left:16px; color:#555;">
+                <li>Barcha suhbatlar tarixi</li>
+                <li>Barcha buyurtmalar</li>
+                <li>Barcha murojaat (escalation)</li>
+                <li>Reklama tarixi</li>
+                <li>Foydalanuvchi ro'yxati</li>
+            </ul>
+        </div>
+        <div style="padding:12px; background:#d4edda; border-radius:8px; font-size:13px;">
+            <div style="font-weight:600; margin-bottom:4px;">✅ Saqlanadi:</div>
+            <ul style="margin:0; padding-left:16px; color:#555;">
+                <li>Bot tokeni</li>
+                <li>API key (Groq)</li>
+                <li>Admin ID</li>
+                <li>System Prompt</li>
+                <li>Knowledge Base</li>
+                <li>Kanallar ro'yxati</li>
+            </ul>
+        </div>
+    </div>
+    
+    <form method="POST" action="/admin/bot-settings/reset" onsubmit="return confirm('⚠️ DIQQAT!\n\nBarcha foydalanuvchi ma\'lumotlari o\'chadi!\n\nDavom etasizmi?')">
+        <button type="submit" class="btn btn-danger">🗑️ Barcha foydalanuvchi ma'lumotlarini tozalash</button>
+    </form>
+</div>
+
+<!-- ⚠️ FACTORY RESET — TO'LIQ TIZIM TOZALASH -->
+<div class="card" style="border: 2px solid #c0392b; background: #fff5f5; margin-top: 24px;">
+    <h2 style="color: #c0392b;">💣 Factory Reset — Tizimni To'liq Tozalash</h2>
+    <p style="font-size: 13px; color: #666; margin-bottom: 14px;">
+        Botni <strong>yangi mijozga topshirishdan oldin</strong> ishlatiladi. 
+        Barcha ma'lumotlar <b>Excel backup bilan birga to'liq o'chiriladi</b> — 
+        bot tokeni, API kaliti, buyurtmalar, suhbatlar, knowledge base.
+    </p>
+    <div style="padding: 10px 14px; background: #fdecea; border-radius: 8px; margin-bottom: 14px; font-size: 13px;">
+        ⚡ <b>Avval Excel backup yuklab beriladi</b>, keyin tozalanadi. 
+        Parolni qayta kiritish talab qilinadi (2 bosqichli himoya).
+    </div>
+    <a href="/admin/factory-reset" class="btn btn-danger"
+       style="background: #c0392b; border-color: #a93226; font-size: 15px; padding: 12px 28px;">
+        ⚠️ Tizimni Tozalash (Factory Reset)
+    </a>
+</div>
+
+<!-- O'zgarishlar tarixi -->
+{% if audit_log %}
+<div class="card">
+    <h2>📜 O'zgarishlar tarixi</h2>
+    <table>
+        <thead>
+            <tr><th>Vaqt</th><th>Kalit</th><th>Amal</th></tr>
+        </thead>
+        <tbody>
+            {% for log in audit_log[:10] %}
+            <tr>
+                <td style="font-size:12px; color:#888;">{{ log.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                <td><code>{{ log.key_name }}</code></td>
+                <td><span class="badge {% if log.action == 'created' %}badge-in_progress{% else %}badge-resolved{% endif %}">{{ log.action }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<script>
+function toggleEdit(id) {
+    const el = document.getElementById('edit_' + id);
+    if (el.style.display === 'none') {
+        el.style.display = 'block';
+        el.querySelector('input[name="value"]').focus();
+    } else {
+        el.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

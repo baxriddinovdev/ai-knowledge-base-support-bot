@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Buyurtmalar{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>🛒 Buyurtmalar</h1>
+</div>
+
+{% if success %}
+<div class="alert alert-success">✅ {{ success }}</div>
+{% endif %}
+
+<!-- Filter -->
+<div class="card" style="padding:14px;">
+    <form method="GET" action="/admin/orders" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <label style="font-size:13px; white-space:nowrap;">Status:</label>
+        <select name="filter_status" style="width:200px;">
+            <option value="">Barchasi</option>
+            {% for s in statuses %}
+            <option value="{{ s }}" {% if filter_status == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        {% if filter_status %}
+        <a href="/admin/orders" class="btn btn-secondary btn-sm">Tozalash</a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="card">
+    {% if orders %}
+    {% for order in orders %}
+    <div style="border:1px solid #e8e8e8; border-radius:8px; padding:16px; margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
+            <div>
+                <strong style="font-size:16px;">Buyurtma #{{ order.id }}</strong>
+                <a href="/admin/users/{{ order.user_id }}" class="btn btn-secondary btn-sm" style="margin-left:8px;">
+                    👤 {{ order.user_id }}
+                </a>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <span class="badge
+                    {% if order.holat.value == 'kutilmoqda' %}badge-pending
+                    {% elif order.holat.value == 'tolov_yuborildi' %}badge-in_progress
+                    {% elif order.holat.value == 'tasdiqlandi' %}badge-resolved
+                    {% else %}badge-pending{% endif %}">
+                    {{ order.holat.value }}
+                </span>
+                <span style="font-size:12px; color:#888;">{{ order.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+            </div>
+        </div>
+
+        <div style="background:#f8f9fa; padding:10px; border-radius:6px; margin-bottom:10px; font-size:14px;">
+            📦 <b>{{ order.mahsulot_nomi }}</b> — {{ order.miqdor }} dona
+            {% if order.narx %}| 💰 {{ order.narx }} so'm{% endif %}
+        </div>
+
+        {% if order.payment_photo_path %}
+        <div style="margin-bottom:10px;">
+            <span style="font-size:12px; color:#666;">📸 Chek rasmi saqlangan</span>
+        </div>
+        {% endif %}
+
+        {% if order.admin_note %}
+        <div style="background:#fff3cd; padding:8px; border-radius:6px; margin-bottom:10px; font-size:13px;">
+            📝 Admin izohi: {{ order.admin_note }}
+        </div>
+        {% endif %}
+
+        <!-- Amallar -->
+        {% if order.holat.value == 'tolov_yuborildi' %}
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <!-- Tasdiqlash -->
+            <form method="POST" action="/admin/orders/{{ order.id }}/tasdiqla"
+                  onsubmit="return confirm('Buyurtma #{{ order.id }} ni tasdiqlaysizmi?')">
+                <button type="submit" class="btn btn-success btn-sm">✅ Tasdiqlash</button>
+            </form>
+            <!-- Rad etish -->
+            <form method="POST" action="/admin/orders/{{ order.id }}/radet"
+                  style="display:flex; gap:6px;"
+                  onsubmit="return confirm('Rad etasizmi?')">
+                <input type="text" name="sabab" placeholder="Sabab (ixtiyoriy)"
+                    style="width:200px; padding:4px 8px; font-size:12px;">
+                <button type="submit" class="btn btn-danger btn-sm">❌ Rad etish</button>
+            </form>
+        </div>
+        {% elif order.holat.value == 'kutilmoqda' %}
+        <div style="font-size:13px; color:#888;">⏳ To'lov cheki kutilmoqda...</div>
+        {% endif %}
+
+        <!-- Bot orqali ham tasdiqlash eslatmasi -->
+        {% if order.holat.value in ['kutilmoqda', 'tolov_yuborildi'] %}
+        <div style="margin-top:8px; font-size:12px; color:#aaa;">
+            Bot orqali: <code>/tasdiqla {{ order.id }}</code> yoki <code>/radet {{ order.id }}</code>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% else %}
+    <p style="color:#888; text-align:center; padding:30px;">
+        {% if filter_status %}Tanlangan statusda buyurtma yo'q.{% else %}Hali buyurtma yo'q.{% endif %}
+    </p>
+    {% endif %}
+</div>
+{% endblock %}

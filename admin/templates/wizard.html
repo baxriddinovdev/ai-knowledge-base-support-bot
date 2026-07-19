@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}Bot Sozlash — Boshlang'ich Sehrgar{% endblock %}
+
+{% block content %}
+<style>
+.wizard-wrap { max-width: 700px; margin: 0 auto; }
+.wizard-steps { display: flex; justify-content: space-between; margin-bottom: 32px; position: relative; }
+.wizard-steps::before { content:''; position:absolute; top:20px; left:10%; right:10%; height:3px; background:#e0e0e0; z-index:0; }
+.wizard-step { text-align: center; position: relative; z-index: 1; flex:1; }
+.step-num { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+            font-weight:700; font-size:16px; margin: 0 auto 8px; border: 3px solid #e0e0e0; background:#fff; }
+.step-num.active { background: #4361ee; color: #fff; border-color: #4361ee; }
+.step-num.done { background: #2ec27e; color: #fff; border-color: #2ec27e; }
+.step-label { font-size: 11px; color: #888; }
+.step-label.active { color: #4361ee; font-weight: 600; }
+
+.wizard-card { background: #fff; border-radius: 16px; padding: 32px; box-shadow: 0 4px 24px rgba(0,0,0,0.10); }
+.wizard-title { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+.wizard-sub { color: #666; margin-bottom: 28px; font-size: 14px; }
+.wizard-field { margin-bottom: 20px; }
+.wizard-field label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.wizard-field input, .wizard-field select, .wizard-field textarea {
+    width: 100%; padding: 12px 14px; border: 2px solid #e0e0e0; border-radius: 10px;
+    font-size: 14px; transition: border-color 0.2s; box-sizing: border-box;
+}
+.wizard-field input:focus, .wizard-field select:focus, .wizard-field textarea:focus {
+    border-color: #4361ee; outline: none;
+}
+.wizard-hint { font-size: 12px; color: #888; margin-top: 5px; line-height: 1.5; }
+.wizard-hint a { color: #4361ee; }
+.wizard-btn { background: #4361ee; color: #fff; border: none; border-radius: 10px; padding: 13px 32px;
+               font-size: 15px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 8px;
+               transition: background 0.2s; }
+.wizard-btn:hover { background: #3451d1; }
+.template-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.template-btn { background: #f0f4ff; border: 2px solid #c0ccf5; border-radius: 8px; padding: 7px 14px;
+                font-size: 13px; cursor: pointer; transition: all 0.15s; }
+.template-btn:hover, .template-btn.selected { background: #4361ee; color: #fff; border-color: #4361ee; }
+.alert-success { background: #d4edda; color: #155724; border-radius: 10px; padding: 12px 18px; margin-bottom: 16px; }
+.alert-error { background: #f8d7da; color: #721c24; border-radius: 10px; padding: 12px 18px; margin-bottom: 16px; }
+</style>
+
+<div class="wizard-wrap">
+  <h1 style="text-align:center; margin-bottom: 8px;">🤖 Botni Sozlash Sehrgari</h1>
+  <p style="text-align:center; color:#666; margin-bottom: 32px;">5 oddiy qadamda botingizni ishga tushiring</p>
+
+  {% if error %}
+  <div class="alert-error">❌ {{ error }}</div>
+  {% endif %}
+
+  <!-- Steps indicator -->
+  <div class="wizard-steps">
+    {% for i, label in [(1,'Bot token'),(2,'AI kalit'),(3,'Biznes'),(4,'Admin ID'),(5,'Tayyor')] %}
+    <div class="wizard-step">
+      <div class="step-num {% if step == i %}active{% elif step > i %}done{% endif %}">
+        {% if step > i %}✓{% else %}{{ i }}{% endif %}
+      </div>
+      <div class="step-label {% if step == i %}active{% endif %}">{{ label }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="wizard-card">
+
+    <!-- STEP 1: Bot Token -->
+    {% if step == 1 %}
+    <div class="wizard-title">🤖 Qadam 1: Bot tokeni</div>
+    <div class="wizard-sub">Telegramda botingizni yaratib, tokenini kiriting</div>
+
+    <div style="background:#f8f9ff; border-radius:10px; padding:16px; margin-bottom:20px; font-size:13px; line-height:1.8;">
+      <b>Qanday olish:</b><br>
+      1. Telegramda <b>@BotFather</b> ni qidiring va oching<br>
+      2. <code>/newbot</code> yuboring<br>
+      3. Bot nomini kiriting (masalan: <i>Mening Do'konim Yordamchi</i>)<br>
+      4. Usernameni kiriting (oxiri <code>bot</code> bilan: <i>mening_dokon_bot</i>)<br>
+      5. BotFather sizga token beradi — uni quyida kiriting
+    </div>
+
+    <form method="POST" action="/admin/wizard">
+      <input type="hidden" name="step" value="1">
+      <div class="wizard-field">
+        <label>🔑 Bot tokeni (BotFather dan)</label>
+        <input type="password" name="bot_token" placeholder="1234567890:AABBccDDeeFFggHH-xxxxxxxxxxx" required>
+        <div class="wizard-hint">Token xavfsiz shifrlangan holda saqlanadi</div>
+      </div>
+      <button type="submit" class="wizard-btn">Davom etish →</button>
+    </form>
+
+    <!-- STEP 2: AI API Key -->
+    {% elif step == 2 %}
+    <div class="wizard-title">🧠 Qadam 2: AI provayder va API kalit</div>
+    <div class="wizard-sub">Bot savollarga javob berishi uchun AI kerak (bepul variant mavjud)</div>
+
+    <form method="POST" action="/admin/wizard">
+      <input type="hidden" name="step" value="2">
+      <div class="wizard-field">
+        <label>AI Provayder tanlang</label>
+        <select name="ai_provider" id="providerSelect" onchange="updateHint()">
+          <option value="groq">🟢 Groq — Bepul, tez (tavsiya etiladi)</option>
+          <option value="openai">💙 OpenAI (ChatGPT)</option>
+          <option value="gemini">🔴 Google Gemini</option>
+          <option value="custom">⚙️ Boshqa (DeepSeek, Together.ai va h.k.)</option>
+        </select>
+      </div>
+      <div class="wizard-field" id="hintBox" style="background:#f8f9ff; border-radius:10px; padding:14px; font-size:13px; line-height:1.8; margin-bottom:16px;">
+        <b>Groq API key olish (BEPUL):</b><br>
+        1. <a href="https://console.groq.com" target="_blank">console.groq.com</a> saytiga kiring<br>
+        2. Google yoki email bilan ro'yxatdan o'ting<br>
+        3. Chap menyu → <b>API Keys</b> → <b>Create API Key</b><br>
+        4. <code>gsk_xxxxxx</code> ko'rinishidagi keyni quyida kiriting
+      </div>
+      <div class="wizard-field">
+        <label>🔑 API Kalit</label>
+        <input type="password" name="ai_api_key" placeholder="gsk_... yoki sk-..." required>
+      </div>
+      <div class="wizard-field">
+        <label>🤖 Model nomi (ixtiyoriy, bo'sh qoldiring = standart)</label>
+        <input type="text" name="ai_model" id="modelInput" placeholder="llama-3.3-70b-versatile">
+        <div class="wizard-hint" id="modelHint">Groq uchun standart: <code>llama-3.3-70b-versatile</code></div>
+      </div>
+      <div class="wizard-field" id="baseUrlField" style="display:none;">
+        <label>🔗 Base URL (Custom provayder uchun)</label>
+        <input type="text" name="ai_base_url" placeholder="https://api.deepseek.com/v1">
+      </div>
+      <button type="submit" class="wizard-btn">Davom etish →</button>
+    </form>
+
+    <!-- STEP 3: Biznes nomi va system prompt -->
+    {% elif step == 3 %}
+    <div class="wizard-title">🏪 Qadam 3: Biznesingiz haqida</div>
+    <div class="wizard-sub">Bot qanday biznes haqida savollarga javob berishi kerakligini ayting</div>
+
+    <form method="POST" action="/admin/wizard">
+      <input type="hidden" name="step" value="3">
+      <div class="wizard-field">
+        <label>Tayyor namunadan tanlang (ixtiyoriy)</label>
+        <div class="template-btns">
+          <button type="button" class="template-btn" onclick="setTemplate('dokon')">🛍️ Do'kon</button>
+          <button type="button" class="template-btn" onclick="setTemplate('restoran')">🍽️ Restoran</button>
+          <button type="button" class="template-btn" onclick="setTemplate('xizmat')">🔧 Xizmat ko'rsatish</button>
+          <button type="button" class="template-btn" onclick="setTemplate('oquv')">📚 O'quv markazi</button>
+        </div>
+      </div>
+      <div class="wizard-field">
+        <label>Biznes nomi</label>
+        <input type="text" name="business_name" id="businessName" placeholder="Mening Do'konim" required>
+      </div>
+      <div class="wizard-field">
+        <label>Bot haqida matn (system prompt) — o'zingiz tahrirlang</label>
+        <textarea name="system_prompt" id="systemPrompt" rows="5" style="resize:vertical;" required placeholder="Sen ... kompaniyasining yordamchisisan..."></textarea>
+        <div class="wizard-hint">Bu matn bot har bir javobda qanday rol o'ynashini belgilaydi</div>
+      </div>
+      <button type="submit" class="wizard-btn">Davom etish →</button>
+    </form>
+
+    <!-- STEP 4: Admin Telegram ID -->
+    {% elif step == 4 %}
+    <div class="wizard-title">👤 Qadam 4: Sizning Telegram ID ingiz</div>
+    <div class="wizard-sub">Buyurtmalar va murojaat xabarlarini qabul qilish uchun kerak</div>
+
+    <div style="background:#f8f9ff; border-radius:10px; padding:16px; margin-bottom:20px; font-size:13px; line-height:1.8;">
+      <b>Telegram ID ni qanday bilish:</b><br>
+      1. Telegramda <b>@userinfobot</b> ni qidiring<br>
+      2. <code>/start</code> yuboring<br>
+      3. Javobdagi <b>Id:</b> yonidagi raqamni quyida kiriting
+    </div>
+
+    <form method="POST" action="/admin/wizard">
+      <input type="hidden" name="step" value="4">
+      <div class="wizard-field">
+        <label>📱 Sizning Telegram ID</label>
+        <input type="text" name="admin_chat_id" placeholder="Masalan: 123456789" pattern="[0-9]+" required>
+        <div class="wizard-hint">Faqat raqam, @ belgisi emas</div>
+      </div>
+      <button type="submit" class="wizard-btn">Tugallash →</button>
+    </form>
+
+    <!-- STEP 5: Done -->
+    {% elif step == 5 %}
+    <div style="text-align: center; padding: 20px 0;">
+      <div style="font-size: 64px; margin-bottom: 16px;">🎉</div>
+      <div class="wizard-title" style="font-size:26px;">Bot sozlandi!</div>
+      <div class="wizard-sub" style="font-size:15px; margin-bottom: 28px;">
+        Botingiz ishga tayyor. Endi quyidagilarni bajaring:
+      </div>
+
+      <div style="text-align:left; background:#f8f9ff; border-radius:12px; padding:20px; margin-bottom:24px; font-size:14px; line-height:2;">
+        <div>1. Telegramda <b>@{{ bot_username }}</b> ga kiring</div>
+        <div>2. <code>/start</code> yuboring — bot salomlashishi kerak</div>
+        <div>3. Mahsulotlaringizni qo'shish: <a href="/admin/knowledge">Knowledge Base</a></div>
+        <div>4. Buyurtmalarni kuzatish: <a href="/admin/orders">Buyurtmalar</a></div>
+      </div>
+
+      <a href="/admin/" class="wizard-btn" style="display:inline-block; text-decoration:none; padding:14px 40px;">
+        Admin panelga o'tish →
+      </a>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<script>
+const hints = {
+  groq: `<b>Groq API key olish (BEPUL):</b><br>
+    1. <a href="https://console.groq.com" target="_blank">console.groq.com</a> saytiga kiring<br>
+    2. Google yoki email bilan ro'yxatdan o'ting<br>
+    3. Chap menyu → <b>API Keys</b> → <b>Create API Key</b><br>
+    4. <code>gsk_xxxxxx</code> ko'rinishidagi keyni kiriting`,
+  openai: `<b>OpenAI API key olish:</b><br>
+    1. <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com/api-keys</a><br>
+    2. "Create new secret key"<br>
+    3. <code>sk-...</code> ko'rinishidagi keyni kiriting`,
+  gemini: `<b>Google Gemini API key olish:</b><br>
+    1. <a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com/app/apikey</a><br>
+    2. "Create API key"<br>
+    3. Keyni kiriting`,
+  custom: `<b>Boshqa provayder:</b><br>
+    API key va Base URL ni kiriting (masalan DeepSeek: <code>https://api.deepseek.com/v1</code>)`
+};
+const models = {
+  groq: 'llama-3.3-70b-versatile',
+  openai: 'gpt-4o-mini',
+  gemini: 'gemini-1.5-flash',
+  custom: ''
+};
+function updateHint() {
+  const p = document.getElementById('providerSelect')?.value;
+  if (!p) return;
+  const hb = document.getElementById('hintBox');
+  if (hb) hb.innerHTML = hints[p] || '';
+  const mi = document.getElementById('modelInput');
+  if (mi) mi.placeholder = models[p] || '';
+  const mh = document.getElementById('modelHint');
+  if (mh) mh.innerHTML = `Standart: <code>${models[p]}</code>`;
+  const bu = document.getElementById('baseUrlField');
+  if (bu) bu.style.display = p === 'custom' ? 'block' : 'none';
+}
+
+const templates = {
+  dokon: {name: 'Texno Market', prompt: 'Sen "Texno Market" do\'konining AI yordamchisisisan. Mahsulotlar, narxlar, kafolat va yetkazib berish haqida aniq va do\'stona javob ber. O\'zbek tilida muloqot qil.'},
+  restoran: {name: 'Milliy Taomlar', prompt: 'Sen "Milliy Taomlar" restoranining AI yordamchisisisan. Menyu, narxlar, stol band qilish va yetkazib berish haqida savollarga javob ber. O\'zbek tilida, qisqa va do\'stona yoz.'},
+  xizmat: {name: 'ServisMaster', prompt: 'Sen "ServisMaster" ta\'mirlash xizmatining AI yordamchisisisan. Xizmat turlari, narxlar va murojaat qilish haqida ma\'lumot ber. O\'zbek tilida javob ber.'},
+  oquv: {name: 'BilimYurt', prompt: 'Sen "BilimYurt" o\'quv markazining AI yordamchisisisan. Kurslar, narxlar, dars jadvali va ro\'yxatdan o\'tish haqida aniq javob ber. O\'zbek tilida muloqot qil.'}
+};
+function setTemplate(t) {
+  const tpl = templates[t];
+  if (!tpl) return;
+  document.getElementById('businessName').value = tpl.name;
+  document.getElementById('systemPrompt').value = tpl.prompt;
+  document.querySelectorAll('.template-btn').forEach(b => b.classList.remove('selected'));
+  event.target.classList.add('selected');
+}
+</script>
+{% endblock %}

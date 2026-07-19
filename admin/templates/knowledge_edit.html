@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Yozuvni tahrirlash{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>✏️ Yozuvni tahrirlash</h1>
+    <a href="/admin/knowledge" class="btn btn-secondary">← Orqaga</a>
+</div>
+
+<div class="card">
+    <form method="POST" action="/admin/knowledge/{{ entry.id }}/edit">
+        <div class="form-group">
+            <label>Sarlavha *</label>
+            <input type="text" name="title" value="{{ entry.title }}" required>
+        </div>
+        <div class="form-group">
+            <label>Kontent *</label>
+            <textarea name="content" rows="8" required>{{ entry.content }}</textarea>
+        </div>
+        <div class="form-group">
+            <label>Kalit so'zlar (vergul bilan)</label>
+            <input type="text" name="keywords" value="{{ entry.keywords }}">
+        </div>
+        <div style="display:flex; gap:10px;">
+            <button type="submit" class="btn btn-success">💾 Saqlash</button>
+            <a href="/admin/knowledge" class="btn btn-secondary">Bekor qilish</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

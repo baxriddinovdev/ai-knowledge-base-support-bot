@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Foydalanuvchi suhbat tarixi{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>💬 Suhbat tarixi</h1>
+    <a href="/admin/users" class="btn btn-secondary">← Orqaga</a>
+</div>
+
+<div class="card">
+    <p style="font-size:13px; color:#666; margin-bottom:16px;">
+        Telegram User ID: <code style="background:#f0f2f5; padding:2px 8px; border-radius:4px;">{{ user_id }}</code>
+        — So'nggi {{ history|length }} ta xabar
+    </p>
+
+    {% if history %}
+    <div class="chat-wrapper">
+        {% for msg in history %}
+        <div class="chat-row {% if msg.role == 'user' %}user-row{% else %}assistant-row{% endif %}">
+            <div>
+                <div class="chat-bubble {{ msg.role }}">{{ msg.content }}</div>
+                <div class="chat-meta" style="{% if msg.role == 'user' %}text-align:right{% endif %}">
+                    {% if msg.role == 'user' %}👤 Foydalanuvchi{% else %}🤖 Bot{% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p style="color:#888; text-align:center; padding:30px;">Suhbat tarixi yo'q.</p>
+    {% endif %}
+</div>
+{% endblock %}

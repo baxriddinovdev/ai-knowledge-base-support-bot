@@ -1,0 +1,694 @@
+"""
+bot/handlers.py — Barcha Telegram handler'lar.
+
+Yangi funksiyalar:
+  - /admin   — admin statistika (faqat ADMIN_CHAT_ID uchun)
+  - Majburiy kanal a'zoligi tekshiruvi
+  - Broadcast yuborish logikasi
+"""
+
+import os
+import logging
+import asyncio
+from pathlib import Path
+from datetime import date, datetime
+
+from aiogram import Router, F, Bot
+from aiogram.filters import Command, CommandStart
+from aiogram.types import Message, CallbackQuery, PhotoSize
+from aiogram.fsm.context import FSMContext
+
+from config import (
+    ADMIN_CHAT_ID, ESCALATION_KEYWORDS, PAYMENT_DETAILS,
+    REQUIRED_CHANNELS, RAILWAY_PUBLIC_DOMAIN,
+)
+from database.db import get_sync_session
+from database import crud
+from database.models import EscalationStatus, OrderStatus
+from services.ai_provider import generate_response
+from services.rag_service import get_relevant_context
+from bot.keyboards import (
+    get_main_menu_keyboard,
+    get_escalation_keyboard,
+    get_cancel_order_keyboard,
+    get_subscribe_keyboard,
+    remove_keyboard,
+)
+from bot.states import UserStates, OrderStates
+
+logger = logging.getLogger(__name__)
+router = Router()
+
+PHOTOS_DIR = Path("data/payment_photos")
+PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+
+# AI so'rovlarini cheklash — bir vaqtda max 10 ta so'rov (provayder rate limit)
+AI_SEMAPHORE = asyncio.Semaphore(10)
+
+
+# ─── Majburiy kanal tekshiruvi ────────────────────────────────────────────────
+
+def _get_required_channels() -> list[str]:
+    """
+    Majburiy kanallarni oladi:
+    1. Avval bazadan o'qiydi (admin paneldan o'zgartiriladi)
+    2. Bazada yo'q bo'lsa .env dagi REQUIRED_CHANNELS ishlatiladi
+    """
+    try:
+        with get_sync_session() as db:
+            raw = crud.get_setting(db, "required_channels", "")
+            if raw.strip():
+                channels = []
+                for c in raw.split(","):
+                    c = c.strip()
+                    if not c:
+                        continue
+                    # Agar link kiritilgan bo'lsa, @ formatga o'tkazish
+                    if "t.me/" in c:
+                        c = "@" + c.split("t.me/")[-1].strip("/")
+                    elif not c.startswith("@") and not c.startswith("-100"):
+                        c = "@" + c
+                    channels.append(c)
+                return channels
+    except Exception as e:
+        logger.warning(f"Bazadan kanallar olishda xato: {e}")
+    # Fallback: .env dan
+    return REQUIRED_CHANNELS
+
+
+async def _check_subscriptions(bot: Bot, user_id: int) -> list[str]:
+    """
+    Foydalanuvchi majburiy kanallarga a'zo ekanini tekshiradi.
+    Kanallar bazadan (admin paneldan o'rnatiladi) yoki .env dan olinadi.
+    Returns: a'zo bo'lmagan kanallar ro'yxati (bo'sh list = hammaga a'zo)
+    """
+    channels = _get_required_channels()
+    if not channels:
+        return []  # Majburiy kanal yo'q — o'tkazib yuborish
+
+    not_subscribed = []
+    for channel in channels:
+        try:
+            member = await bot.get_chat_member(chat_id=channel, user_id=user_id)
+            if member.status in ("left", "kicked", "banned"):
+                not_subscribed.append(channel)
+        except Exception as e:
+            logger.warning(f"Kanal tekshirishda xato ({channel}): {e}")
+            # Xato bo'lsa — kanalga a'zo emas deb hisoblaymiz
+            not_subscribed.append(channel)
+    return not_subscribed
+
+
+async def _require_subscription(message: Message, bot: Bot) -> bool:
+    """
+    True  → foydalanuvchi barcha kanallarga a'zo, davom etish mumkin.
+    False → a'zo emas, kanal tugmalari yuborildi, to'xtatish kerak.
+    """
+    not_sub = await _check_subscriptions(bot, message.from_user.id)
+    if not not_sub:
+        return True
+    await message.answer(
+        "📢 <b>Botdan foydalanish uchun</b> quyidagi kanal(lar)ga a'zo bo'ling:",
+        parse_mode="HTML",
+        reply_markup=get_subscribe_keyboard(not_sub),
+    )
+    return False
+
+
+# ─── Yordamchi funksiyalar ────────────────────────────────────────────────────
+
+def _check_escalation_keywords(text: str) -> bool:
+    lower = text.lower()
+    return any(kw.lower() in lower for kw in ESCALATION_KEYWORDS)
+
+
+async def _notify_admin(bot: Bot, user_id: int, user_message: str, escalation_id: int) -> None:
+    if not ADMIN_CHAT_ID:
+        return
+    try:
+        await bot.send_message(
+            chat_id=int(ADMIN_CHAT_ID),
+            text=(
+                f"🔔 <b>Yangi operator so'rovi!</b>\n\n"
+                f"👤 User ID: <code>{user_id}</code>\n"
+                f"💬 Xabar: {user_message[:500]}\n"
+                f"🆔 Escalation: {escalation_id}\n\n"
+                f"Javob: <code>/reply {user_id} Javobingiz...</code>"
+            ),
+            parse_mode="HTML",
+        )
+    except Exception as e:
+        logger.error(f"Admin xabari xatosi: {e}")
+
+
+async def _handle_escalation(message: Message, bot: Bot, user_id: int, user_message: str, state: FSMContext) -> None:
+    try:
+        with get_sync_session() as db:
+            esc = crud.create_escalation(db=db, user_id=user_id, user_message=user_message)
+        await message.answer(
+            "⏳ <b>Sizni operatorga ulayapman, biroz kuting...</b>",
+            parse_mode="HTML",
+            reply_markup=remove_keyboard(),
+        )
+        await state.set_state(UserStates.waiting_for_operator)
+        asyncio.create_task(_notify_admin(bot, user_id, user_message, esc.id))
+    except Exception as e:
+        logger.error(f"Escalation xatosi: {e}", exc_info=True)
+        await message.answer("Texnik muammo. Qaytadan urinib ko'ring.")
+
+
+# ─── /start ───────────────────────────────────────────────────────────────────
+
+@router.message(CommandStart())
+async def cmd_start(message: Message, bot: Bot, state: FSMContext) -> None:
+    try:
+        if not await _require_subscription(message, bot):
+            return
+        await state.clear()
+        name = message.from_user.first_name or "Foydalanuvchi"
+        await message.answer(
+            f"👋 Salom, <b>{name}</b>!\n\n"
+            "Men AI yordamchiman. Savol bering yoki buyurtma bering.\n\n"
+            "📝 <b>Imkoniyatlar:</b>\n"
+            "• Savollarga javob\n• Buyurtma qabul\n• Operator bilan bog'lanish",
+            parse_mode="HTML",
+            reply_markup=get_main_menu_keyboard(),
+        )
+        logger.info(f"Start: user_id={message.from_user.id} ({name})")
+    except Exception as e:
+        logger.error(f"/start xatosi: {e}", exc_info=True)
+        await message.answer("Xato. /start ni qayta yuboring.")
+
+
+# ─── /help ────────────────────────────────────────────────────────────────────
+
+@router.message(Command("help"))
+async def cmd_help(message: Message) -> None:
+    try:
+        await message.answer(
+            "📌 <b>Buyruqlar:</b>\n"
+            "/start — Qayta boshlash\n"
+            "/clear — Suhbat tarixini tozalash\n"
+            "/help — Yordam",
+            parse_mode="HTML",
+        )
+    except Exception as e:
+        logger.error(f"/help xatosi: {e}", exc_info=True)
+
+
+# ─── /clear ───────────────────────────────────────────────────────────────────
+
+@router.message(Command("clear"))
+async def cmd_clear(message: Message, state: FSMContext) -> None:
+    try:
+        with get_sync_session() as db:
+            count = crud.clear_conversation_history(db, message.from_user.id)
+        await state.clear()
+        await message.answer(
+            f"✅ Suhbat tarixi tozalandi ({count} ta xabar).",
+            reply_markup=get_main_menu_keyboard(),
+        )
+    except Exception as e:
+        logger.error(f"/clear xatosi: {e}", exc_info=True)
+        await message.answer("Xato. Qaytadan urinib ko'ring.")
+
+
+# ─── /admin — statistika (faqat ADMIN_CHAT_ID) ───────────────────────────────
+
+@router.message(Command("admin"))
+async def cmd_admin_stats(message: Message) -> None:
+    """
+    /admin buyrug'i — faqat admin va superadmin uchun statistika.
+    Boshqa foydalanuvchilar uchun hech narsa ko'rsatilmaydi.
+    """
+    user_id_str = str(message.from_user.id)
+    from config import SUPERADMIN_ID, ADMIN_CHAT_ID, RAILWAY_PUBLIC_DOMAIN, SECRET_KEY
+    
+    role = None
+    if SUPERADMIN_ID and user_id_str == SUPERADMIN_ID:
+        role = "superadmin"
+    elif ADMIN_CHAT_ID and user_id_str == ADMIN_CHAT_ID:
+        role = "client"
+        
+    if not role:
+        return
+
+    try:
+        with get_sync_session() as db:
+            total_users = len(crud.get_all_users(db))
+            today_users = crud.get_today_new_users_count(db)
+            total_orders = len(crud.get_orders_by_status(db))
+            pending_orders = len(crud.get_orders_by_status(db, OrderStatus.kutilmoqda))
+            pending_esc = len(crud.get_escalations_by_status(db, EscalationStatus.pending))
+
+        import jwt
+        from datetime import datetime, timedelta
+        from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
+        
+        token = jwt.encode({
+            "sub": "Mijoz" if role == "client" else "Dasturchi",
+            "role": role,
+            "exp": datetime.utcnow() + timedelta(minutes=60)
+        }, SECRET_KEY, algorithm="HS256")
+
+        if RAILWAY_PUBLIC_DOMAIN:
+            base_url = f"https://{RAILWAY_PUBLIC_DOMAIN}"
+        else:
+            base_url = "http://127.0.0.1:8000"
+            
+        auth_url = f"{base_url}/admin/auth?token={token}"
+        
+        if auth_url.startswith("https://"):
+            markup = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🖥️ Admin panel", web_app=WebAppInfo(url=auth_url))]
+            ])
+        else:
+            markup = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="🖥️ Admin panel (Brauzerda)", url=auth_url)]
+            ])
+
+        await message.answer(
+            f"📊 <b>Bot statistikasi</b>\n\n"
+            f"👥 Jami foydalanuvchilar: <b>{total_users}</b>\n"
+            f"🆕 Bugun yangi: <b>{today_users}</b>\n\n"
+            f"🛒 Jami buyurtmalar: <b>{total_orders}</b>\n"
+            f"⏳ Kutilmoqda: <b>{pending_orders}</b>\n\n"
+            f"🔔 Kutilayotgan murojаatlar: <b>{pending_esc}</b>\n\n"
+            f"🔑 Rolingiz: <b>{role.capitalize()}</b>",
+            parse_mode="HTML",
+            reply_markup=markup
+        )
+    except Exception as e:
+        logger.error(f"/admin stats xatosi: {e}", exc_info=True)
+        await message.answer("Statistikani olishda xato.")
+
+
+# ─── /reply, /tasdiqla, /radet (admin buyruqlari) ────────────────────────────
+
+@router.message(Command("reply"))
+async def cmd_reply(message: Message, bot: Bot) -> None:
+    try:
+        if not ADMIN_CHAT_ID or str(message.from_user.id) != str(ADMIN_CHAT_ID):
+            logger.warning(f"Ruxsatsiz /reply: user_id={message.from_user.id}")
+            await message.answer("⛔ Bu buyruq faqat administrator uchun.")
+            return
+        if not message.text:
+            await message.answer("Format: <code>/reply USER_ID Matn</code>", parse_mode="HTML")
+            return
+        parts = message.text.split(maxsplit=2)
+        if len(parts) < 3:
+            await message.answer("Format: <code>/reply USER_ID Matn</code>", parse_mode="HTML")
+            return
+        try:
+            uid = int(parts[1])
+        except ValueError:
+            await message.answer("❌ User ID raqam bo'lishi kerak.")
+            return
+        reply_text = parts[2].strip()
+        try:
+            await bot.send_message(
+                chat_id=uid,
+                text=f"👤 <b>Operator javobi:</b>\n\n{reply_text}",
+                parse_mode="HTML",
+                reply_markup=get_main_menu_keyboard(),
+            )
+        except Exception as e:
+            await message.answer(f"❌ Yuborib bo'lmadi: {e}")
+            return
+        with get_sync_session() as db:
+            esc = crud.get_pending_escalation_for_user(db, uid)
+            if esc:
+                crud.update_escalation_reply(db, esc.id, reply_text)
+        await message.answer(f"✅ {uid}'ga javob yuborildi.")
+    except Exception as e:
+        logger.error(f"/reply xatosi: {e}", exc_info=True)
+        await message.answer("Xato.")
+
+
+@router.message(Command("tasdiqla"))
+async def cmd_tasdiqla(message: Message, bot: Bot) -> None:
+    try:
+        # ADMIN TEKSHIRUVI
+        if not ADMIN_CHAT_ID or str(message.from_user.id) != str(ADMIN_CHAT_ID):
+            logger.warning(f"Ruxsatsiz /tasdiqla urinishi: user_id={message.from_user.id}")
+            await message.answer("⛔ Bu buyruq faqat administrator uchun.")
+            return
+        parts = message.text.split()
+        if len(parts) < 2:
+            await message.answer("Format: <code>/tasdiqla BUYURTMA_ID</code>", parse_mode="HTML")
+            return
+        try:
+            order_id = int(parts[1])
+        except ValueError:
+            await message.answer("❌ Buyurtma ID raqam bo'lishi kerak.")
+            return
+        with get_sync_session() as db:
+            order = crud.update_order_status(db, order_id, OrderStatus.tasdiqlandi)
+        if not order:
+            await message.answer(f"❌ Buyurtma #{order_id} topilmadi.")
+            return
+        try:
+            await bot.send_message(
+                chat_id=order.user_id,
+                text=f"✅ <b>To'lovingiz tasdiqlandi!</b>\n\n📦 Buyurtma #{order.id}: {order.mahsulot_nomi}\nMiqdor: {order.miqdor} dona\n\nRahmat!",
+                parse_mode="HTML",
+                reply_markup=get_main_menu_keyboard(),
+            )
+        except Exception as e:
+            logger.error(f"Mijozga xabar xatosi: {e}")
+        await message.answer(f"✅ Buyurtma #{order_id} tasdiqlandi.")
+    except Exception as e:
+        logger.error(f"/tasdiqla xatosi: {e}", exc_info=True)
+        await message.answer("Xato yuz berdi.")
+
+
+@router.message(Command("radet"))
+async def cmd_radet(message: Message, bot: Bot) -> None:
+    try:
+        # ADMIN TEKSHIRUVI
+        if not ADMIN_CHAT_ID or str(message.from_user.id) != str(ADMIN_CHAT_ID):
+            logger.warning(f"Ruxsatsiz /radet urinishi: user_id={message.from_user.id}")
+            await message.answer("⛔ Bu buyruq faqat administrator uchun.")
+            return
+        parts = message.text.split(maxsplit=2)
+        if len(parts) < 2:
+            await message.answer("Format: <code>/radet BUYURTMA_ID [sabab]</code>", parse_mode="HTML")
+            return
+        try:
+            order_id = int(parts[1])
+        except ValueError:
+            await message.answer("❌ Buyurtma ID raqam bo'lishi kerak.")
+            return
+        sabab = parts[2].strip() if len(parts) > 2 else ""
+        with get_sync_session() as db:
+            order = crud.update_order_status(db, order_id, OrderStatus.rad_etildi, admin_note=sabab)
+        if not order:
+            await message.answer(f"❌ Buyurtma #{order_id} topilmadi.")
+            return
+        matn = f"❌ <b>To'lovingiz tasdiqlanmadi.</b>\n\n📦 Buyurtma #{order.id}: {order.mahsulot_nomi}\n"
+        if sabab:
+            matn += f"\n📝 Sabab: {sabab}\n"
+        matn += "\nOperator bilan bog'laning."
+        try:
+            await bot.send_message(chat_id=order.user_id, text=matn, parse_mode="HTML", reply_markup=get_main_menu_keyboard())
+        except Exception as e:
+            logger.error(f"Mijozga xabar xatosi: {e}")
+        await message.answer(f"✅ Buyurtma #{order_id} rad etildi.")
+    except Exception as e:
+        logger.error(f"/radet xatosi: {e}", exc_info=True)
+        await message.answer("Xato yuz berdi.")
+
+@router.callback_query(F.data.startswith("order_yes_"))
+async def cb_order_yes(callback: CallbackQuery, bot: Bot):
+    from config import SUPERADMIN_ID, ADMIN_CHAT_ID
+    if str(callback.from_user.id) not in (str(ADMIN_CHAT_ID), str(SUPERADMIN_ID)):
+        return await callback.answer("Sizga ruxsat yo'q!", show_alert=True)
+    
+    order_id = int(callback.data.split("_")[2])
+    with get_sync_session() as db:
+        order = crud.update_order_status(db, order_id, OrderStatus.tasdiqlandi)
+    
+    if not order:
+        return await callback.answer("Buyurtma topilmadi!", show_alert=True)
+        
+    try:
+        await bot.send_message(
+            chat_id=order.user_id,
+            text=f"✅ <b>To'lovingiz tasdiqlandi!</b>\n\n📦 Buyurtma #{order.id}: {order.mahsulot_nomi}\nMiqdor: {order.miqdor} dona\n\nRahmat!",
+            parse_mode="HTML",
+            reply_markup=get_main_menu_keyboard(),
+        )
+    except Exception:
+        pass
+        
+    await callback.message.edit_caption(caption=f"✅ Buyurtma #{order_id} TASDIQLANDI.")
+    await callback.answer("Tasdiqlandi!")
+
+@router.callback_query(F.data.startswith("order_no_"))
+async def cb_order_no(callback: CallbackQuery, bot: Bot):
+    from config import SUPERADMIN_ID, ADMIN_CHAT_ID
+    if str(callback.from_user.id) not in (str(ADMIN_CHAT_ID), str(SUPERADMIN_ID)):
+        return await callback.answer("Sizga ruxsat yo'q!", show_alert=True)
+    
+    order_id = int(callback.data.split("_")[2])
+    with get_sync_session() as db:
+        order = crud.update_order_status(db, order_id, OrderStatus.rad_etildi, "Admin tomonidan rad etildi")
+        
+    if not order:
+        return await callback.answer("Buyurtma topilmadi!", show_alert=True)
+        
+    try:
+        await bot.send_message(
+            chat_id=order.user_id,
+            text=f"❌ <b>To'lovingiz tasdiqlanmadi.</b>\n\n📦 Buyurtma #{order.id}: {order.mahsulot_nomi}\n\nOperator bilan bog'laning.",
+            parse_mode="HTML",
+            reply_markup=get_main_menu_keyboard(),
+        )
+    except Exception:
+        pass
+        
+    await callback.message.edit_caption(caption=f"❌ Buyurtma #{order_id} RAD ETILDI.")
+    await callback.answer("Rad etildi!")
+
+
+# ─── Callback: kanal a'zoligi tekshiruvi ─────────────────────────────────────
+
+@router.callback_query(F.data == "check_subscription")
+async def callback_check_subscription(callback: CallbackQuery, bot: Bot):
+    """'A'zo bo'ldim' tugmasi bosilganda."""
+    not_sub = await _check_subscriptions(bot, callback.from_user.id)
+    if not not_sub:
+        await callback.message.delete()
+        await callback.message.answer(
+            "✅ <b>Rahmat! A'zolik tasdiqlandi.</b>\n"
+            "Botdan foydalanishingiz mumkin. /start ni bosing.",
+            parse_mode="HTML"
+        )
+    else:
+        try:
+            await callback.message.edit_text(
+                "📢 <b>Hali ham barcha kanallarga a'zo bo'lmadingiz!</b>\n"
+                "Iltimos, quyidagi kanal(lar)ga a'zo bo'ling:",
+                parse_mode="HTML",
+                reply_markup=get_subscribe_keyboard(not_sub),
+            )
+        except Exception:
+            # Agar tekst o'zgarmasa TelegramBadRequest beradi, uni ushlaymiz
+            pass
+        await callback.answer("Hali a'zo bo'lmadingiz!", show_alert=True)
+
+
+# ─── Callback: escalate / continue_with_ai ────────────────────────────────────
+
+@router.callback_query(F.data == "escalate_to_operator")
+async def callback_escalate(callback: CallbackQuery, bot: Bot, state: FSMContext) -> None:
+    try:
+        await callback.answer()
+        user_id = callback.from_user.id
+        with get_sync_session() as db:
+            history = crud.get_conversation_history(db, user_id)
+        last_msg = next((m["content"] for m in reversed(history) if m["role"] == "user"), "Operator so'radi.")
+        await _handle_escalation(callback.message, bot, user_id, last_msg, state)
+    except Exception as e:
+        logger.error(f"escalate callback: {e}", exc_info=True)
+        await callback.answer("Xato.", show_alert=True)
+
+
+@router.callback_query(F.data == "continue_with_ai")
+async def callback_continue_ai(callback: CallbackQuery, state: FSMContext) -> None:
+    try:
+        await callback.answer()
+        await state.set_state(UserStates.chatting)
+        await callback.message.answer("🤖 Davom etamiz.", reply_markup=get_main_menu_keyboard())
+    except Exception as e:
+        logger.error(f"continue_with_ai: {e}", exc_info=True)
+
+
+# ─── Reply keyboard tugmalari ────────────────────────────────────────────────
+
+@router.message(F.text == "👤 Operator bilan bog'lanish")
+async def button_escalate(message: Message, bot: Bot, state: FSMContext) -> None:
+    try:
+        await _handle_escalation(message, bot, message.from_user.id, "Operator so'radi.", state)
+    except Exception as e:
+        logger.error(f"button_escalate: {e}", exc_info=True)
+
+
+@router.message(F.text == "🔄 Suhbatni tozalash")
+async def button_clear(message: Message, state: FSMContext) -> None:
+    await cmd_clear(message, state)
+
+
+# ─── Buyurtma jarayoni (FSM) ─────────────────────────────────────────────────
+
+@router.message(F.text == "🛒 Buyurtma berish")
+async def start_order(message: Message, bot: Bot, state: FSMContext) -> None:
+    if not await _require_subscription(message, bot):
+        return
+    await state.set_state(OrderStates.waiting_product)
+    await message.answer(
+        "🛒 <b>Buyurtma berish</b>\n\nQaysi mahsulotni olmoqchisiz?",
+        parse_mode="HTML",
+        reply_markup=get_cancel_order_keyboard(),
+    )
+
+
+@router.message(OrderStates.waiting_product, F.text)
+async def order_product_received(message: Message, state: FSMContext) -> None:
+    if message.text == "❌ Bekor qilish":
+        await state.clear()
+        await message.answer("Bekor qilindi.", reply_markup=get_main_menu_keyboard())
+        return
+    await state.update_data(mahsulot_nomi=message.text.strip())
+    await state.set_state(OrderStates.waiting_quantity)
+    await message.answer(f"✅ <b>{message.text}</b>\n\nNechta? (raqam)", parse_mode="HTML", reply_markup=get_cancel_order_keyboard())
+
+
+@router.message(OrderStates.waiting_quantity, F.text)
+async def order_quantity_received(message: Message, state: FSMContext, bot: Bot) -> None:
+    if message.text == "❌ Bekor qilish":
+        await state.clear()
+        await message.answer("Bekor qilindi.", reply_markup=get_main_menu_keyboard())
+        return
+    try:
+        miqdor = int(message.text.strip())
+        if miqdor < 1 or miqdor > 999:
+            raise ValueError
+    except ValueError:
+        await message.answer("❌ 1-999 orasida raqam kiriting.")
+        return
+    data = await state.get_data()
+    mahsulot_nomi = data.get("mahsulot_nomi", "")
+    user_id = message.from_user.id
+    with get_sync_session() as db:
+        order = crud.create_order(db=db, user_id=user_id, mahsulot_nomi=mahsulot_nomi, miqdor=miqdor)
+    await state.update_data(order_id=order.id)
+    await state.set_state(OrderStates.waiting_payment)
+    await message.answer(
+        f"📦 <b>Buyurtma #{order.id} qabul qilindi!</b>\n\n"
+        f"📌 {mahsulot_nomi} — {miqdor} dona\n\n"
+        f"💳 <b>To'lov:</b>\n{PAYMENT_DETAILS}\n\n"
+        f"To'lovdan so'ng <b>chek rasmini</b> yuboring.",
+        parse_mode="HTML",
+        reply_markup=get_cancel_order_keyboard(),
+    )
+    if ADMIN_CHAT_ID:
+        try:
+            await bot.send_message(int(ADMIN_CHAT_ID), f"🛒 Yangi buyurtma #{order.id}: {mahsulot_nomi} x{miqdor} | user_id={user_id}", parse_mode="HTML")
+        except Exception:
+            pass
+
+
+@router.message(OrderStates.waiting_payment, F.photo)
+async def order_payment_photo(message: Message, state: FSMContext, bot: Bot) -> None:
+    data = await state.get_data()
+    order_id = data.get("order_id")
+    if not order_id:
+        await state.clear()
+        await message.answer("❌ Buyurtma topilmadi. /start yuboring.")
+        return
+    photo = message.photo[-1]
+    photo_path = PHOTOS_DIR / f"order_{order_id}_{message.from_user.id}.jpg"
+    file = await bot.get_file(photo.file_id)
+    await bot.download_file(file.file_path, destination=str(photo_path))
+    with get_sync_session() as db:
+        order = crud.update_order_payment_photo(db=db, order_id=order_id, photo_path=str(photo_path))
+    await state.clear()
+    await message.answer(f"✅ <b>Chek qabul qilindi!</b>\n\nBuyurtma #{order_id}. Operator tekshirib tez orada javob beradi.", parse_mode="HTML", reply_markup=get_main_menu_keyboard())
+    if ADMIN_CHAT_ID and order:
+        try:
+            from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+            markup = InlineKeyboardMarkup(inline_keyboard=[
+                [
+                    InlineKeyboardButton(text="✅ Tasdiqlash", callback_data=f"order_yes_{order_id}"),
+                    InlineKeyboardButton(text="❌ Rad etish", callback_data=f"order_no_{order_id}")
+                ]
+            ])
+            await bot.send_photo(int(ADMIN_CHAT_ID), photo=photo.file_id,
+                caption=f"💳 Buyurtma #{order_id} | user_id={message.from_user.id}\nIltimos, qaror qabul qiling:", 
+                parse_mode="HTML", reply_markup=markup)
+        except Exception:
+            pass
+
+
+@router.message(OrderStates.waiting_payment, F.text)
+async def order_payment_text(message: Message, state: FSMContext) -> None:
+    if message.text == "❌ Bekor qilish":
+        data = await state.get_data()
+        if data.get("order_id"):
+            with get_sync_session() as db:
+                crud.update_order_status(db, data["order_id"], OrderStatus.rad_etildi, "Foydalanuvchi bekor qildi")
+        await state.clear()
+        await message.answer("Bekor qilindi.", reply_markup=get_main_menu_keyboard())
+        return
+    await message.answer("📸 Iltimos, to'lov cheki <b>rasmini</b> yuboring.", parse_mode="HTML")
+
+
+# ─── Asosiy matn handler ─────────────────────────────────────────────────────
+
+@router.message(F.text)
+async def handle_text_message(message: Message, bot: Bot, state: FSMContext) -> None:
+    try:
+        user_id = message.from_user.id
+        user_text = message.text.strip()
+        if not user_text:
+            return
+
+        # Kanal tekshiruvi
+        if not await _require_subscription(message, bot):
+            return
+
+        if _check_escalation_keywords(user_text):
+            await _handle_escalation(message, bot, user_id, user_text, state)
+            return
+
+        current_state = await state.get_state()
+        if current_state == UserStates.waiting_for_operator.state:
+            await message.answer("⏳ Operator navbatida kutmoqdasiz. Tez orada javob beriladi.")
+            return
+
+        await bot.send_chat_action(chat_id=message.chat.id, action="typing")
+        loop = asyncio.get_running_loop()
+
+        def _db_ops():
+            with get_sync_session() as db:
+                crud.save_message(db, user_id, "user", user_text)
+                history = crud.get_conversation_history(db, user_id)
+                knowledge_ctx = get_relevant_context(db, user_text)
+                system_prompt = crud.get_system_prompt(db)
+            return history, knowledge_ctx, system_prompt
+
+        history, knowledge_ctx, system_prompt = await loop.run_in_executor(None, _db_ops)
+
+        # AI so'rovi — navbat bilan (bir vaqtda max 10 ta)
+        if AI_SEMAPHORE.locked() and AI_SEMAPHORE._value == 0:
+            await message.answer(
+                "⏳ Hozir ko'p so'rovlar bor, biroz kuting... Javob tayyorlanmoqda.",
+                reply_markup=get_main_menu_keyboard()
+            )
+        async with AI_SEMAPHORE:
+            ai_response, needs_escalation = await generate_response(
+                system_prompt=system_prompt,
+                conversation_history=history,
+                knowledge_context=knowledge_ctx
+            )
+
+        def _save():
+            with get_sync_session() as db:
+                crud.save_message(db, user_id, "assistant", ai_response)
+
+        await loop.run_in_executor(None, _save)
+
+        if needs_escalation:
+            await message.answer(ai_response, parse_mode="HTML", reply_markup=get_escalation_keyboard())
+        else:
+            await message.answer(ai_response, parse_mode="HTML", reply_markup=get_main_menu_keyboard())
+
+        await state.set_state(UserStates.chatting)
+
+    except Exception as e:
+        logger.error(f"Matn handler xatosi (user_id={message.from_user.id}): {e}", exc_info=True)
+        try:
+            await message.answer("⚠️ Xato yuz berdi. Biroz kutib qaytadan urinib ko'ring.")
+        except Exception:
+            pass
