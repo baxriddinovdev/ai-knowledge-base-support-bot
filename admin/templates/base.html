@@ -11,8 +11,8 @@
         .navbar h1 { font-size: 18px; font-weight: 600; }
         .navbar a { color: #aaa; text-decoration: none; font-size: 14px; }
         .navbar a:hover { color: white; }
-        .sidebar { width: 220px; background: #16213e; position: fixed; top: 56px; left: 0; height: calc(100vh - 56px); padding: 16px 0; overflow-y: auto; }
-        .sidebar a { display: block; padding: 10px 20px; color: #ccc; text-decoration: none; font-size: 14px; border-left: 3px solid transparent; transition: all 0.2s; }
+        .sidebar { width: 220px; background: #16213e; position: fixed; top: 56px; left: 0; height: calc(100vh - 56px); padding: 16px 0; overflow-y: auto; z-index: 1000; transition: transform 0.3s ease; }
+        .sidebar a { display: block; padding: 10px 20px; color: #ccc; text-decoration: none; font-size: 14px; border-left: 3px solid transparent; transition: background 0.2s, color 0.2s; }
         .sidebar a:hover, .sidebar a.active { background: #0f3460; color: white; border-left-color: #e94560; }
         .sidebar .section-title { padding: 16px 20px 6px; color: #666; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
         .main { margin-left: 220px; padding: 24px; min-height: calc(100vh - 56px); }
@@ -38,7 +38,7 @@
         .btn-warning { background: #f39c12; color: white; }
         .btn-secondary { background: #95a5a6; color: white; }
         .btn-sm { padding: 5px 10px; font-size: 12px; }
-        input[type=text], input[type=password], textarea, select { width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; font-family: inherit; }
+        input[type=text], input[type=password], textarea, select { width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; font-family: inherit; min-height: 44px; }
         textarea { resize: vertical; min-height: 100px; }
         input:focus, textarea:focus, select:focus { outline: none; border-color: #3498db; box-shadow: 0 0 0 2px rgba(52,152,219,0.2); }
         .form-group { margin-bottom: 16px; }
@@ -74,8 +74,14 @@
             .sidebar.open { transform: translateX(0); }
             .main { margin-left: 0; padding: 16px; width: 100%; }
             .stats-grid { grid-template-columns: 1fr; }
-            .card { padding: 16px; overflow-x: auto; }
+            
+            /* Jadvallar va karta ichi to'liq ko'rinishi uchun */
+            .card { padding: 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
             table { min-width: 600px; } /* Prevent tables from squishing */
+            
+            /* Mobil tugmalar (kamida 44px balandlik teginishga qulay) */
+            .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+            .btn-sm { min-height: 36px; }
         }
     </style>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -113,6 +119,7 @@
 <div class="sidebar">
     <div class="section-title">Bosh sahifa</div>
     <a href="/admin/" {% if request.url.path == '/admin/' %}class="active"{% endif %}>📊 Dashboard</a>
+    <a href="/admin/statistics" {% if request.url.path == '/admin/statistics' %}class="active"{% endif %}>📈 Statistika</a>
 
     <div class="section-title">Kontent</div>
     <a href="/admin/knowledge" {% if 'knowledge' in request.url.path %}class="active"{% endif %}>📚 Knowledge Base</a>

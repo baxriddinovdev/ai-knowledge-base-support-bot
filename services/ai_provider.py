@@ -23,7 +23,7 @@ def _rate_limit_user_message(error: Exception) -> str:
 
 
 class AIProvider:
-    async def generate_response(self, system_prompt: str, conversation_history: list[dict], knowledge_context: str = "") -> tuple[str, bool]:
+    async def generate_response(self, system_prompt: str, conversation_history: list[dict], knowledge_context: str = "") -> tuple[str, bool, dict]:
         raise NotImplementedError
 
 class OpenAICompatibleProvider(AIProvider):
@@ -31,7 +31,7 @@ class OpenAICompatibleProvider(AIProvider):
         self.model = model
         self.client = OpenAI(api_key=api_key, base_url=base_url)
 
-    async def generate_response(self, system_prompt: str, conversation_history: list[dict], knowledge_context: str = "") -> tuple[str, bool]:
+    async def generate_response(self, system_prompt: str, conversation_history: list[dict], knowledge_context: str = "") -> tuple[str, bool, dict]:
         try:
             full_system = system_prompt
             if knowledge_context:
@@ -53,20 +53,28 @@ class OpenAICompatibleProvider(AIProvider):
 
             assistant_message = response.choices[0].message.content.strip()
             needs_escalation = _check_response_for_escalation(assistant_message)
-            return assistant_message, needs_escalation
+            
+            # Extract usage
+            usage = {"prompt": 0, "completion": 0, "total": 0, "model": self.model}
+            if hasattr(response, "usage") and response.usage:
+                usage["prompt"] = getattr(response.usage, "prompt_tokens", 0)
+                usage["completion"] = getattr(response.usage, "completion_tokens", 0)
+                usage["total"] = getattr(response.usage, "total_tokens", 0)
+                
+            return assistant_message, needs_escalation, usage
 
         except RateLimitError as e:
             logger.warning(f"OpenAI/Groq rate limit: {e}")
-            return _rate_limit_user_message(e), False
+            return _rate_limit_user_message(e), False, {}
         except APIConnectionError as e:
             logger.error(f"OpenAI/Groq ulanish xatosi: {e}")
-            return "Kechirasiz, vaqtinchalik texnik muammo yuz berdi. Iltimos, biroz kutib qayta urinib ko'ring.", False
+            return "Kechirasiz, vaqtinchalik texnik muammo yuz berdi. Iltimos, biroz kutib qayta urinib ko'ring.", False, {}
         except APIError as e:
             logger.error(f"OpenAI/Groq API xatosi: {e}")
-            return "Kechirasiz, javob generatsiyasida xato yuz berdi. Operatorga murojaat qilishingiz mumkin.", True
+            return "Kechirasiz, javob generatsiyasida xato yuz berdi. Operatorga murojaat qilishingiz mumkin.", True, {}
         except Exception as e:
             logger.error(f"Kutilmagan xato (OpenAI/Groq): {e}", exc_info=True)
-            return "Kechirasiz, noma'lum xato yuz berdi. Operatorimiz tez orada yordam beradi.", True
+            return "Kechirasiz, noma'lum xato yuz berdi. Operatorimiz tez orada yordam beradi.", True, {}
 
 
 class GeminiProvider(AIProvider):
@@ -76,7 +84,7 @@ class GeminiProvider(AIProvider):
         self.model_name = model
         genai.configure(api_key=api_key)
 
-    async def generate_response(self, system_prompt: str, conversation_history: list[dict], knowledge_context: str = "") -> tuple[str, bool]:
+    async def generate_response(self, system_prompt: str, conversation_history: list[dict], knowledge_context: str = "") -> tuple[str, bool, dict]:
         try:
             full_system = system_prompt
             if knowledge_context:
@@ -96,7 +104,7 @@ class GeminiProvider(AIProvider):
             
             # Extract last message to send
             if not gemini_history:
-                return "Xato: Tarix bo'sh", False
+                return "Xato: Tarix bo'sh", False, {}
                 
             last_msg = gemini_history.pop()["parts"][0]
             chat = model.start_chat(history=gemini_history)
@@ -114,14 +122,22 @@ class GeminiProvider(AIProvider):
 
             assistant_message = response.text.strip()
             needs_escalation = _check_response_for_escalation(assistant_message)
-            return assistant_message, needs_escalation
+            
+            # Extract usage for Gemini
+            usage = {"prompt": 0, "completion": 0, "total": 0, "model": self.model_name}
+            if hasattr(response, "usage_metadata") and response.usage_metadata:
+                usage["prompt"] = getattr(response.usage_metadata, "prompt_token_count", 0)
+                usage["completion"] = getattr(response.usage_metadata, "candidates_token_count", 0)
+                usage["total"] = getattr(response.usage_metadata, "total_token_count", 0)
+
+            return assistant_message, needs_escalation, usage
 
         except Exception as e:
             logger.error(f"Kutilmagan xato (Gemini): {e}", exc_info=True)
-            return "Kechirasiz, noma'lum xato yuz berdi. Operatorimiz tez orada yordam beradi.", True
+            return "Kechirasiz, noma'lum xato yuz berdi. Operatorimiz tez orada yordam beradi.", True, {}
 
 # Singleton function matching old openai_service.py signature
-async def generate_response(system_prompt: str, conversation_history: list[dict], knowledge_context: str = "") -> tuple[str, bool]:
+async def generate_response(system_prompt: str, conversation_history: list[dict], knowledge_context: str = "") -> tuple[str, bool, dict]:
     from database.db import SessionLocal
     from database.crud import get_bot_config, get_setting
     from config import OPENAI_API_KEY, OPENAI_MODEL
@@ -140,7 +156,7 @@ async def generate_response(system_prompt: str, conversation_history: list[dict]
 
         if not api_key:
             logger.error("AI_API_KEY topilmadi!")
-            return "Bot AI konfiguratsiyasi noto'g'ri. Administratorga xabar bering.", True
+            return "Bot AI konfiguratsiyasi noto'g'ri. Administratorga xabar bering.", True, {}
 
         if provider_name in ["openai", "groq", "custom"]:
             if provider_name == "openai":
@@ -154,7 +170,7 @@ async def generate_response(system_prompt: str, conversation_history: list[dict]
             provider = GeminiProvider(api_key=api_key, model=model)
             
         else:
-            return "AI_PROVIDER noto'g'ri, quyidagilardan birini tanlang: openai, groq, gemini, custom", True
+            return "AI_PROVIDER noto'g'ri, quyidagilardan birini tanlang: openai, groq, gemini, custom", True, {}
 
         return await provider.generate_response(system_prompt, conversation_history, knowledge_context)
     finally:

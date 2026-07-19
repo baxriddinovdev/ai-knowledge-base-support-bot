@@ -53,6 +53,9 @@
         <div style="background:#f8f9fa; padding:10px; border-radius:6px; margin-bottom:10px; font-size:14px;">
             📦 <b>{{ order.mahsulot_nomi }}</b> — {{ order.miqdor }} dona
             {% if order.narx %}| 💰 {{ order.narx }} so'm{% endif %}
+            {% if order.phone_number %}
+            <br>📱 Telefon: <a href="tel:{{ order.phone_number }}">{{ order.phone_number }}</a>
+            {% endif %}
         </div>
 
         {% if order.payment_photo_path %}

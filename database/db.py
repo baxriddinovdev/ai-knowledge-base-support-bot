@@ -70,9 +70,27 @@ def create_tables() -> None:
     try:
         Base.metadata.create_all(bind=engine)
         logger.info("Ma'lumotlar bazasi jadvallari muvaffaqiyatli yaratildi.")
+        # Migratsiya: mavjud jadvallarga yangi ustunlar qo'shish
+        _run_migrations()
     except Exception as e:
         logger.error(f"Jadval yaratishda xato: {e}")
         raise
+
+
+def _run_migrations() -> None:
+    """Mavjud bazaga yangi ustunlarni qo'shish (Alembic o'rniga)."""
+    from sqlalchemy import inspect, text
+    try:
+        insp = inspect(engine)
+        # orders jadvaliga phone_number ustuni
+        if "orders" in insp.get_table_names():
+            columns = [c["name"] for c in insp.get_columns("orders")]
+            if "phone_number" not in columns:
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE orders ADD COLUMN phone_number VARCHAR(20)"))
+                logger.info("Migratsiya: orders.phone_number ustuni qo'shildi.")
+    except Exception as e:
+        logger.warning(f"Migratsiya xatosi (kritik emas): {e}")
 
 
 def get_db():

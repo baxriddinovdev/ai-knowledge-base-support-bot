@@ -22,13 +22,25 @@
         </thead>
         <tbody>
             {% for uid in user_ids %}
-            <tr>
+            <tr {% if uid in blocked_users %}style="background-color: #fff0f0;"{% endif %}>
                 <td>{{ loop.index }}</td>
                 <td>
                     <code style="background:#f0f2f5; padding:2px 8px; border-radius:4px;">{{ uid }}</code>
+                    {% if uid in blocked_users %}
+                    <span style="color:red; font-size:12px; margin-left:5px;">(Bloklangan)</span>
+                    {% endif %}
                 </td>
-                <td>
+                <td style="display:flex; gap:10px; align-items:center;">
                     <a href="/admin/users/{{ uid }}" class="btn btn-primary btn-sm">💬 Suhbat tarixi</a>
+                    {% if uid in blocked_users %}
+                    <form method="POST" action="/admin/users/{{ uid }}/unblock" style="margin:0;">
+                        <button type="submit" class="btn btn-success btn-sm" onclick="return confirm('Blokdan chiqarilsinmi?')">✅ Blokdan chiqarish</button>
+                    </form>
+                    {% else %}
+                    <form method="POST" action="/admin/users/{{ uid }}/block" style="margin:0;">
+                        <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Foydalanuvchi bloklansinmi? (Faqat AI bloklanadi)')">🚫 Bloklash</button>
+                    </form>
+                    {% endif %}
                 </td>
             </tr>
             {% endfor %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Token Statistikasi{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📊 Token Statistikasi</h1>
+    <a href="/admin/" class="btn btn-secondary">← Orqaga</a>
+</div>
+
+<div class="card">
+    <h2>Foydalanuvchilar Kesimida (Jami kamayish tartibida)</h2>
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>Foydalanuvchi ID</th>
+                    <th>Jami Token</th>
+                    <th>Shu Hafta Token</th>
+                    <th>Bugun Token</th>
+                    <th>Murojaatlar Soni</th>
+                    <th>Oxirgi Faollik</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for stat in stats %}
+                <tr>
+                    <td><code>{{ stat.user_id }}</code></td>
+                    <td><strong>{{ stat.jami_token }}</strong></td>
+                    <td>{{ stat.hafta_token }}</td>
+                    <td>{{ stat.bugun_token }}</td>
+                    <td>{{ stat.murojaatlar }} marta</td>
+                    <td style="font-size:12px; color:#666;">{{ stat.oxirgi_faollik.strftime('%Y-%m-%d %H:%M') if stat.oxirgi_faollik else 'N/A' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: #777;">Hali statistika mavjud emas.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

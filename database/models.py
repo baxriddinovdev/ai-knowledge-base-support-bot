@@ -102,6 +102,7 @@ class Order(Base):
     narx               = Column(Numeric(12, 2), nullable=True)
     holat              = Column(SAEnum(OrderStatus), default=OrderStatus.kutilmoqda, nullable=False, index=True)
     payment_photo_path = Column(Text, nullable=True)
+    phone_number       = Column(String(20), nullable=True)
     admin_note         = Column(Text, nullable=True)
     created_at         = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at         = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
@@ -111,6 +112,24 @@ class Order(Base):
 
 
 # ─── YANGI JADVALLAR ──────────────────────────────────────────────────────────
+
+class BlockedUser(Base):
+    """
+    Bloklangan foydalanuvchilar.
+    Bu ro'yxatdagi foydalanuvchilar faqat AI bilan gaplasha olmaydi.
+    Buyurtma berish va operator bilan bog'lanish ishlaydi.
+    """
+    __tablename__ = "blocked_users"
+
+    id         = Column(Integer, primary_key=True, autoincrement=True)
+    user_id    = Column(BigInteger, unique=True, nullable=False, index=True)
+    blocked_by = Column(String(100), nullable=True) # Kim blokladi
+    reason     = Column(Text, nullable=True)        # Sabab
+    blocked_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<BlockedUser user_id={self.user_id}>"
+
 
 class BotConfig(Base):
     """
@@ -199,3 +218,20 @@ class Broadcast(Base):
 
     def __repr__(self):
         return f"<Broadcast id={self.id} status={self.status}>"
+
+class TokenUsage(Base):
+    """
+    AI so'rovlarida sarflangan tokenlar statistikasi.
+    """
+    __tablename__ = "token_usage"
+
+    id                = Column(Integer, primary_key=True, autoincrement=True)
+    user_id           = Column(BigInteger, nullable=False, index=True)
+    prompt_tokens     = Column(Integer, default=0, nullable=False)
+    completion_tokens = Column(Integer, default=0, nullable=False)
+    total_tokens      = Column(Integer, default=0, nullable=False)
+    model             = Column(String(50), nullable=True)
+    created_at        = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<TokenUsage user_id={self.user_id} total={self.total_tokens}>"

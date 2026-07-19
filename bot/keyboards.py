@@ -53,5 +53,14 @@ def get_subscribe_keyboard(channels: list[str]) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
+def get_phone_keyboard() -> ReplyKeyboardMarkup:
+    """Telefon raqam so'rash uchun — Telegram contact share tugmasi."""
+    builder = ReplyKeyboardBuilder()
+    builder.add(KeyboardButton(text="📱 Raqamni ulashish", request_contact=True))
+    builder.add(KeyboardButton(text="❌ Bekor qilish"))
+    builder.adjust(1)
+    return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
+
+
 def remove_keyboard() -> ReplyKeyboardRemove:
     return ReplyKeyboardRemove()

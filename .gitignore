@@ -18,8 +18,10 @@ data/*.sqlite
 data/*.sqlite3
 # Lekin data/ papkasi o'zi (broadcasts, payment_photos) yuklanadi
 !data/.gitkeep
-!data/broadcasts/.gitkeep
+data/payment_photos/*
 !data/payment_photos/.gitkeep
+data/broadcasts/*
+!data/broadcasts/.gitkeep
 
 # ============================================================
 # PYTHON KESH VA VIRTUAL MUHIT

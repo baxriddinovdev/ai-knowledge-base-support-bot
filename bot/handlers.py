@@ -142,16 +142,14 @@ async def _notify_admin(bot: Bot, user_id: int, user_message: str, escalation_id
 
 
 async def _handle_escalation(message: Message, bot: Bot, user_id: int, user_message: str, state: FSMContext) -> None:
+    """Foydalanuvchini operator xabar yozish holatiga o'tkazadi."""
     try:
-        with get_sync_session() as db:
-            esc = crud.create_escalation(db=db, user_id=user_id, user_message=user_message)
+        await state.set_state(UserStates.waiting_for_operator_message)
         await message.answer(
-            "⏳ <b>Sizni operatorga ulayapman, biroz kuting...</b>",
+            "✍️ <b>Xabaringizni yozing, men operatorga yetkazaman.</b>",
             parse_mode="HTML",
-            reply_markup=remove_keyboard(),
+            reply_markup=get_cancel_order_keyboard(),
         )
-        await state.set_state(UserStates.waiting_for_operator)
-        asyncio.create_task(_notify_admin(bot, user_id, user_message, esc.id))
     except Exception as e:
         logger.error(f"Escalation xatosi: {e}", exc_info=True)
         await message.answer("Texnik muammo. Qaytadan urinib ko'ring.")
@@ -256,16 +254,28 @@ async def cmd_admin_stats(message: Message) -> None:
         else:
             base_url = "http://127.0.0.1:8000"
             
-        auth_url = f"{base_url}/admin/auth?token={token}"
-        
-        if auth_url.startswith("https://"):
-            markup = InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="🖥️ Admin panel", web_app=WebAppInfo(url=auth_url))]
-            ])
+        from time import time
+        auth_url = f"{base_url}/admin/auth?token={token}&v={int(time())}"
+
+        if role == "superadmin":
+            if auth_url.startswith("https://"):
+                kb = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🛠 Admin panel (Web App)", web_app=WebAppInfo(url=auth_url))],
+                    [InlineKeyboardButton(text="🌍 Admin panel (Brauzerda)", url=auth_url)]
+                ])
+            else:
+                kb = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🌍 Admin panel (Brauzerda)", url=auth_url)]
+                ])
         else:
-            markup = InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="🖥️ Admin panel (Brauzerda)", url=auth_url)]
-            ])
+            if auth_url.startswith("https://"):
+                kb = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="📱 Admin panel", web_app=WebAppInfo(url=auth_url))]
+                ])
+            else:
+                kb = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="🌍 Admin panel (Brauzerda)", url=auth_url)]
+                ])
 
         await message.answer(
             f"📊 <b>Bot statistikasi</b>\n\n"
@@ -276,7 +286,7 @@ async def cmd_admin_stats(message: Message) -> None:
             f"🔔 Kutilayotgan murojаatlar: <b>{pending_esc}</b>\n\n"
             f"🔑 Rolingiz: <b>{role.capitalize()}</b>",
             parse_mode="HTML",
-            reply_markup=markup
+            reply_markup=kb
         )
     except Exception as e:
         logger.error(f"/admin stats xatosi: {e}", exc_info=True)
@@ -396,6 +406,67 @@ async def cmd_radet(message: Message, bot: Bot) -> None:
         await message.answer(f"✅ Buyurtma #{order_id} rad etildi.")
     except Exception as e:
         logger.error(f"/radet xatosi: {e}", exc_info=True)
+        await message.answer("Xato yuz berdi.")
+
+@router.message(Command("block"))
+async def cmd_block(message: Message, bot: Bot) -> None:
+    try:
+        if not ADMIN_CHAT_ID or str(message.from_user.id) != str(ADMIN_CHAT_ID):
+            await message.answer("⛔ Bu buyruq faqat administrator uchun.")
+            return
+        parts = message.text.split(maxsplit=2)
+        if len(parts) < 2:
+            await message.answer("Format: <code>/block USER_ID [sabab]</code>", parse_mode="HTML")
+            return
+        try:
+            target_id = int(parts[1])
+        except ValueError:
+            await message.answer("❌ User ID raqam bo'lishi kerak.")
+            return
+        reason = parts[2].strip() if len(parts) > 2 else "Admin tomonidan"
+        with get_sync_session() as db:
+            success = crud.block_user(db, target_id, blocked_by=str(message.from_user.id), reason=reason)
+        if success:
+            logger.info(f"User {target_id} blocked by {message.from_user.id}. Reason: {reason}")
+            await message.answer(f"✅ Foydalanuvchi {target_id} bloklandi.")
+        else:
+            await message.answer("❌ Xato yuz berdi (yoki allaqachon bloklangan).")
+    except Exception as e:
+        logger.error(f"/block xatosi: {e}", exc_info=True)
+        await message.answer("Xato yuz berdi.")
+
+@router.message(Command("unblock"))
+async def cmd_unblock(message: Message, bot: Bot) -> None:
+    try:
+        if not ADMIN_CHAT_ID or str(message.from_user.id) != str(ADMIN_CHAT_ID):
+            await message.answer("⛔ Bu buyruq faqat administrator uchun.")
+            return
+        parts = message.text.split()
+        if len(parts) < 2:
+            await message.answer("Format: <code>/unblock USER_ID</code>", parse_mode="HTML")
+            return
+        try:
+            target_id = int(parts[1])
+        except ValueError:
+            await message.answer("❌ User ID raqam bo'lishi kerak.")
+            return
+        with get_sync_session() as db:
+            success = crud.unblock_user(db, target_id)
+        if success:
+            logger.info(f"User {target_id} unblocked by {message.from_user.id}.")
+            await message.answer(f"✅ Foydalanuvchi {target_id} blokdan chiqarildi.")
+            try:
+                await bot.send_message(
+                    chat_id=target_id,
+                    text="✅ Siz blokdan chiqarildingiz. Endi AI bilan suhbat ham ishlaydi.",
+                    reply_markup=get_main_menu_keyboard()
+                )
+            except Exception:
+                pass
+        else:
+            await message.answer("❌ Foydalanuvchi bloklanmagan yoki xato yuz berdi.")
+    except Exception as e:
+        logger.error(f"/unblock xatosi: {e}", exc_info=True)
         await message.answer("Xato yuz berdi.")
 
 @router.callback_query(F.data.startswith("order_yes_"))
@@ -519,6 +590,47 @@ async def button_clear(message: Message, state: FSMContext) -> None:
     await cmd_clear(message, state)
 
 
+# ─── Operatorga xabar yozish (FSM) ──────────────────────────────────────────
+
+@router.message(UserStates.waiting_for_operator_message, F.text)
+async def handle_operator_message(message: Message, bot: Bot, state: FSMContext) -> None:
+    """Foydalanuvchi operatorga xabar yozganda — escalation yaratib, state ni tozalaydi."""
+    try:
+        user_text = message.text.strip()
+        if user_text == "❌ Bekor qilish":
+            await state.clear()
+            await message.answer("Bekor qilindi.", reply_markup=get_main_menu_keyboard())
+            return
+        if not user_text:
+            await message.answer("Iltimos, xabar matnini yozing.")
+            return
+
+        user_id = message.from_user.id
+        # Escalation yaratish
+        with get_sync_session() as db:
+            esc = crud.create_escalation(db=db, user_id=user_id, user_message=user_text)
+
+        # Adminga xabar yuborish
+        asyncio.create_task(_notify_admin(bot, user_id, user_text, esc.id))
+
+        # Foydalanuvchiga tasdiqlash
+        await message.answer(
+            "✅ <b>Xabaringiz operatorga yetkazildi!</b>\n"
+            "Tez orada javob beriladi.",
+            parse_mode="HTML",
+            reply_markup=get_main_menu_keyboard(),
+        )
+
+        # STATE DARHOL TOZALANADI — foydalanuvchi endi AI bilan gaplasha oladi
+        await state.clear()
+        logger.info(f"Operator xabari qabul qilindi: user_id={user_id}, esc_id={esc.id}")
+
+    except Exception as e:
+        logger.error(f"handle_operator_message xatosi: {e}", exc_info=True)
+        await state.clear()
+        await message.answer("Xato yuz berdi. Qaytadan urinib ko'ring.", reply_markup=get_main_menu_keyboard())
+
+
 # ─── Buyurtma jarayoni (FSM) ─────────────────────────────────────────────────
 
 @router.message(F.text == "🛒 Buyurtma berish")
@@ -557,16 +669,55 @@ async def order_quantity_received(message: Message, state: FSMContext, bot: Bot)
     except ValueError:
         await message.answer("❌ 1-999 orasida raqam kiriting.")
         return
+    
+    await state.update_data(miqdor=miqdor)
+    await state.set_state(OrderStates.waiting_for_phone)
+    from bot.keyboards import get_phone_keyboard
+    await message.answer(
+        "📱 Buyurtmangizni tasdiqlash uchun telefon raqamingizni yuboring (masalan: +998901234567)\n"
+        "Yoki pastdagi tugmani bosib raqamingizni ulashing.",
+        reply_markup=get_phone_keyboard()
+    )
+
+
+@router.message(OrderStates.waiting_for_phone)
+async def order_phone_received(message: Message, state: FSMContext, bot: Bot) -> None:
+    if message.text == "❌ Bekor qilish":
+        await state.clear()
+        await message.answer("Bekor qilindi.", reply_markup=get_main_menu_keyboard())
+        return
+        
+    phone_number = None
+    if message.contact:
+        phone_number = message.contact.phone_number
+    elif message.text:
+        # Oddiy validatsiya (raqamlar va kamida 9 ta belgi)
+        import re
+        text_phone = message.text.strip()
+        digits = re.sub(r'\D', '', text_phone)
+        if len(digits) >= 9:
+            phone_number = text_phone
+        else:
+            await message.answer("❌ Noto'g'ri format. Iltimos, to'g'ri telefon raqam kiriting yoki tugmadan foydalaning.")
+            return
+    else:
+        await message.answer("❌ Iltimos, telefon raqam yuboring.")
+        return
+
     data = await state.get_data()
     mahsulot_nomi = data.get("mahsulot_nomi", "")
+    miqdor = data.get("miqdor", 1)
     user_id = message.from_user.id
+    
     with get_sync_session() as db:
-        order = crud.create_order(db=db, user_id=user_id, mahsulot_nomi=mahsulot_nomi, miqdor=miqdor)
+        order = crud.create_order(db=db, user_id=user_id, mahsulot_nomi=mahsulot_nomi, miqdor=miqdor, phone_number=phone_number)
+        
     await state.update_data(order_id=order.id)
     await state.set_state(OrderStates.waiting_payment)
     await message.answer(
         f"📦 <b>Buyurtma #{order.id} qabul qilindi!</b>\n\n"
-        f"📌 {mahsulot_nomi} — {miqdor} dona\n\n"
+        f"📌 {mahsulot_nomi} — {miqdor} dona\n"
+        f"📱 Telefon: {phone_number}\n\n"
         f"💳 <b>To'lov:</b>\n{PAYMENT_DETAILS}\n\n"
         f"To'lovdan so'ng <b>chek rasmini</b> yuboring.",
         parse_mode="HTML",
@@ -574,7 +725,7 @@ async def order_quantity_received(message: Message, state: FSMContext, bot: Bot)
     )
     if ADMIN_CHAT_ID:
         try:
-            await bot.send_message(int(ADMIN_CHAT_ID), f"🛒 Yangi buyurtma #{order.id}: {mahsulot_nomi} x{miqdor} | user_id={user_id}", parse_mode="HTML")
+            await bot.send_message(int(ADMIN_CHAT_ID), f"🛒 Yangi buyurtma #{order.id}: {mahsulot_nomi} x{miqdor}\n📱 Telefon: {phone_number}\n👤 user_id={user_id}", parse_mode="HTML")
         except Exception:
             pass
 
@@ -642,9 +793,22 @@ async def handle_text_message(message: Message, bot: Bot, state: FSMContext) -> 
             await _handle_escalation(message, bot, user_id, user_text, state)
             return
 
+        # Eski waiting_for_operator holatidagi foydalanuvchilarni ham tozalash (legacy)
         current_state = await state.get_state()
         if current_state == UserStates.waiting_for_operator.state:
-            await message.answer("⏳ Operator navbatida kutmoqdasiz. Tez orada javob beriladi.")
+            await state.clear()  # Legacy holatni tozalash, AI davom etsin
+
+        # Bloklangan foydalanuvchini tekshirish
+        with get_sync_session() as db:
+            is_blocked = crud.is_user_blocked(db, user_id)
+            
+        if is_blocked:
+            admin_username = "@jasurbek5752"
+            await message.answer(
+                f"Siz vaqtincha bloklangansiz. AI bilan suhbat funksiyasi o'chirilgan.\n"
+                f"Boshqa funksiyalar (buyurtma, operator bilan bog'lanish) ishlaydi.\n"
+                f"Savol bo'lsa, admin bilan bog'laning: {admin_username}"
+            )
             return
 
         await bot.send_chat_action(chat_id=message.chat.id, action="typing")
@@ -667,11 +831,29 @@ async def handle_text_message(message: Message, bot: Bot, state: FSMContext) -> 
                 reply_markup=get_main_menu_keyboard()
             )
         async with AI_SEMAPHORE:
-            ai_response, needs_escalation = await generate_response(
-                system_prompt=system_prompt,
-                conversation_history=history,
-                knowledge_context=knowledge_ctx
-            )
+            try:
+                ai_response, needs_escalation, usage = await generate_response(
+                    system_prompt=system_prompt,
+                    conversation_history=history,
+                    knowledge_context=knowledge_ctx
+                )
+            except Exception as e:
+                logger.error(f"AI response xatosi: {e}")
+                ai_response = "Xatolik yuz berdi. Iltimos keyinroq urinib ko'ring."
+                needs_escalation = False
+                usage = {}
+            
+            # Token sarfini bazaga saqlash
+            if usage and usage.get("total", 0) > 0:
+                with get_sync_session() as db:
+                    crud.create_token_usage(
+                        db=db,
+                        user_id=user_id,
+                        prompt_tokens=usage.get("prompt", 0),
+                        completion_tokens=usage.get("completion", 0),
+                        total_tokens=usage.get("total", 0),
+                        model=usage.get("model", "unknown")
+                    )
 
         def _save():
             with get_sync_session() as db:

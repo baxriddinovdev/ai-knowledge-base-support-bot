@@ -119,6 +119,137 @@ def get_all_users(db: Session) -> list[int]:
         logger.error(f"Foydalanuvchilar ro'yxatini olishda xato: {e}")
         return []
 
+# ═══════════════════════════════════════════════════════════════════════════════
+# BLOCKED USERS
+# ═══════════════════════════════════════════════════════════════════════════════
+from database.models import BlockedUser
+
+def is_user_blocked(db: Session, user_id: int) -> bool:
+    try:
+        return db.query(BlockedUser).filter(BlockedUser.user_id == user_id).first() is not None
+    except Exception as e:
+        logger.error(f"Bloklashni tekshirishda xato (user_id={user_id}): {e}")
+        return False
+
+def block_user(db: Session, user_id: int, blocked_by: str = None, reason: str = None) -> bool:
+    try:
+        if not is_user_blocked(db, user_id):
+            bu = BlockedUser(user_id=user_id, blocked_by=blocked_by, reason=reason)
+            db.add(bu)
+            db.commit()
+        return True
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Foydalanuvchini bloklashda xato: {e}")
+        return False
+
+def unblock_user(db: Session, user_id: int) -> bool:
+    try:
+        deleted = db.query(BlockedUser).filter(BlockedUser.user_id == user_id).delete()
+        db.commit()
+        return deleted > 0
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Foydalanuvchini blokdan chiqarishda xato: {e}")
+        return False
+
+def get_all_blocked_users(db: Session) -> list[int]:
+    try:
+        rows = db.query(BlockedUser.user_id).all()
+        return [r[0] for r in rows]
+    except Exception as e:
+        logger.error(f"Bloklangan foydalanuvchilar ro'yxatini olishda xato: {e}")
+        return []
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# TOKEN USAGE
+# ═══════════════════════════════════════════════════════════════════════════════
+from database.models import TokenUsage
+from sqlalchemy import func
+
+def create_token_usage(db: Session, user_id: int, prompt_tokens: int, completion_tokens: int, total_tokens: int, model: str) -> None:
+    try:
+        usage = TokenUsage(
+            user_id=user_id,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
+            model=model
+        )
+        db.add(usage)
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Token statistikasi saqlashda xato: {e}")
+
+def get_token_usage_stats(db: Session) -> list[dict]:
+    """Admin panel uchun har bir foydalanuvchi bo'yicha guruhlangan token statistikasi."""
+    try:
+        from datetime import datetime, timedelta
+        
+        today = datetime.utcnow().date()
+        start_of_week = today - timedelta(days=today.weekday())
+        
+        # Jami tokenlarni hisoblash
+        total_stats = db.query(
+            TokenUsage.user_id,
+            func.sum(TokenUsage.total_tokens).label("jami_token"),
+            func.count(TokenUsage.id).label("murojaatlar_soni"),
+            func.max(TokenUsage.created_at).label("oxirgi_faollik")
+        ).group_by(TokenUsage.user_id).order_by(func.sum(TokenUsage.total_tokens).desc()).all()
+        
+        result = []
+        for stat in total_stats:
+            user_id = stat[0]
+            jami_token = stat[1] or 0
+            murojaatlar = stat[2] or 0
+            oxirgi = stat[3]
+            
+            # Shu hafta uchun
+            hafta_token = db.query(func.sum(TokenUsage.total_tokens)).filter(
+                TokenUsage.user_id == user_id, 
+                func.date(TokenUsage.created_at) >= start_of_week
+            ).scalar() or 0
+            
+            # Bugun uchun
+            bugun_token = db.query(func.sum(TokenUsage.total_tokens)).filter(
+                TokenUsage.user_id == user_id, 
+                func.date(TokenUsage.created_at) == today
+            ).scalar() or 0
+            
+            result.append({
+                "user_id": user_id,
+                "jami_token": jami_token,
+                "hafta_token": hafta_token,
+                "bugun_token": bugun_token,
+                "murojaatlar": murojaatlar,
+                "oxirgi_faollik": oxirgi
+            })
+        return result
+    except Exception as e:
+        logger.error(f"Token statistikasini olishda xato: {e}")
+        return []
+
+def get_dashboard_token_stats(db: Session) -> dict:
+    """Dashboard uchun umumiy token statistikasi (bugun va jami)."""
+    try:
+        from datetime import datetime
+        today = datetime.utcnow().date()
+        
+        bugun_token = db.query(func.sum(TokenUsage.total_tokens)).filter(
+            func.date(TokenUsage.created_at) == today
+        ).scalar() or 0
+        
+        jami_token = db.query(func.sum(TokenUsage.total_tokens)).scalar() or 0
+        
+        return {
+            "bugun_token": bugun_token,
+            "jami_token": jami_token
+        }
+    except Exception as e:
+        logger.error(f"Dashboard token stats xatosi: {e}")
+        return {"bugun_token": 0, "jami_token": 0}
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # KNOWLEDGE BASE
@@ -357,6 +488,7 @@ def create_order(
     mahsulot_nomi: str,
     miqdor: int = 1,
     narx: float = None,
+    phone_number: str = None,
 ) -> Order:
     """Yangi buyurtma yaratadi — holat: kutilmoqda."""
     try:
@@ -365,6 +497,7 @@ def create_order(
             mahsulot_nomi=mahsulot_nomi,
             miqdor=miqdor,
             narx=narx,
+            phone_number=phone_number,
             holat=OrderStatus.kutilmoqda,
         )
         db.add(order)

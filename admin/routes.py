@@ -236,6 +236,7 @@ async def dashboard(request: Request, admin: str = Depends(require_auth), db: Se
             "total_escalations": len(crud.get_escalations_by_status(db)),
             "pending_orders": len(crud.get_orders_by_status(db, OrderStatus.tolov_yuborildi)),
             "total_orders": len(crud.get_orders_by_status(db)),
+            "token_stats": crud.get_dashboard_token_stats(db),
         })
     except Exception as e:
         logger.error(f"Dashboard: {e}", exc_info=True)
@@ -549,14 +550,45 @@ async def settings_save(request: Request, admin: dict = Depends(require_auth),
 
 @router.get("/users", response_class=HTMLResponse)
 async def users_list(request: Request, admin: str = Depends(require_auth), db: Session = Depends(get_db)):
+    users = crud.get_all_users(db)
+    blocked_users = crud.get_all_blocked_users(db)
     return templates.TemplateResponse("users_list.html",
-        {"request": request, "admin": admin, "user_ids": crud.get_all_users(db)})
+        {"request": request, "admin": admin, "user_ids": users, "blocked_users": blocked_users})
+
+@router.post("/users/{uid}/block")
+async def block_user_endpoint(request: Request, uid: int, admin: dict = Depends(require_auth), db: Session = Depends(get_db)):
+    admin_name = admin.get("username", "admin")
+    crud.block_user(db, uid, blocked_by=admin_name, reason="Admin panel orqali")
+    return RedirectResponse("/admin/users", 302)
+
+@router.post("/users/{uid}/unblock")
+async def unblock_user_endpoint(request: Request, uid: int, admin: dict = Depends(require_auth), db: Session = Depends(get_db)):
+    crud.unblock_user(db, uid)
+    bot = getattr(request.app.state, "bot_instance", None)
+    if bot:
+        import asyncio
+        from bot.keyboards import get_main_menu_keyboard
+        try:
+            await asyncio.wait_for(bot.send_message(
+                chat_id=uid,
+                text="✅ Siz blokdan chiqarildingiz. Endi AI bilan suhbat ham ishlaydi.",
+                reply_markup=get_main_menu_keyboard()
+            ), timeout=10)
+        except Exception:
+            pass
+    return RedirectResponse("/admin/users", 302)
 
 @router.get("/users/{uid}", response_class=HTMLResponse)
 async def user_hist(request: Request, uid: int, admin: str = Depends(require_auth), db: Session = Depends(get_db)):
     return templates.TemplateResponse("user_history.html",
         {"request": request, "admin": admin, "user_id": uid,
          "history": crud.get_conversation_history(db, uid)})
+
+@router.get("/statistics", response_class=HTMLResponse)
+async def statistics_page(request: Request, admin: str = Depends(require_auth), db: Session = Depends(get_db)):
+    stats = crud.get_token_usage_stats(db)
+    return templates.TemplateResponse("statistics.html",
+        {"request": request, "admin": admin, "stats": stats})
 
 @router.get("/escalations", response_class=HTMLResponse)
 async def esc_list(request: Request, admin: str = Depends(require_auth), db: Session = Depends(get_db),
