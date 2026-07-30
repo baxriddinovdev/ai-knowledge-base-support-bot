@@ -53,9 +53,9 @@ def generate_response(
         full_system = system_prompt
         if knowledge_context:
             full_system += (
-                "\n\n--- Kompaniya ma'lumotlar bazasi (faqat shu ma'lumotlarga tayanib javob ber) ---\n"
+                "\n\n--- Katalog va ma'lumotnoma (faqat shu ma'lumotlarga tayanib javob ber) ---\n"
                 + knowledge_context
-                + "\n--- Ma'lumotlar bazasi tugadi ---"
+                + "\n--- Katalog tugadi ---"
             )
 
         messages = [{"role": "system", "content": full_system}]

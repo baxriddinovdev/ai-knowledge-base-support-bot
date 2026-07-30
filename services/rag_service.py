@@ -32,6 +32,80 @@ STOPWORDS = {
     "in", "on", "at", "to", "for", "of", "with", "by", "from",
 }
 
+# ─── META-SAVOL FILTRI ────────────────────────────────────────────────────────
+# Bu iboralar Knowledge Base'dan QIDIRILMAYDI — to'g'ridan-to'g'ri AI javob beradi
+META_QUERY_PATTERNS: list[str] = [
+    # Bot identifikatsiyasi
+    "sen kimsan", "kim san", "siz kimsiz", "siz kim", "sen kim",
+    "kimsan", "kimsiz", "kim bo'lasan", "kim bolasan",
+    "bu kim", "bu nima", "bu bot kim",
+    "nima qila olasan", "nima qila olasiz", "nima qilaolasan",
+    "nimalar qila olasan", "nimalar qila olasiz",
+    "nima bilasan", "nima bilasiz",
+    "qanday yordam bera olasan", "qanday yordam bera olasiz",
+    # Salomlashish
+    "salom", "assalomu alaykum", "assalamu alaykum", "salommi",
+    "xayrli kun", "xayrli tong", "xayrli kech",
+    "hi", "hello", "hey",
+    # Minnatdorchilik
+    "rahmat", "tashakkur", "sog' bo'l", "raxmat",
+    "ok", "okk", "yaxshi", "tushunarli", "tushundim",
+    # Xayrlashuv
+    "xayr", "ko'rishguncha", "goodbye", "bye",
+]
+
+
+def is_meta_query(text: str) -> bool:
+    """
+    Foydalanuvchi xabari botning o'ziga qaratilgan (meta) savol
+    yoki oddiy salomlashuvmi — tekshiradi.
+
+    **MUHIM**: Agar xabar faqat meta-savoldan iborat bo'lsa
+    (masalan, "salom", "kimsan", "rahmat") True qaytaradi.
+    Agar xabar aralash bo'lsa (masalan, "salom, kitoblar bormi?"),
+    False qaytaradi — KB qidiruvi ishlaydi.
+
+    Agar True qaytarsa, Knowledge Base qidiruvini CHAQIRMANG.
+    """
+    normalized = text.lower().strip()
+    # Tinish belgilarini olib tashlash
+    normalized = re.sub(r"[?!.,;:'\"]", "", normalized).strip()
+
+    if not normalized:
+        return False
+
+    # Barcha meta-patternlarni va stopwords-ni birlashtirib tekshirish uchun to'plam
+    _all_meta_tokens = set(STOPWORDS) | set(META_QUERY_PATTERNS)
+
+    words = normalized.split()
+
+    # QISQA xabarlar (5 so'zgacha): to'liq meta pattern bilan solishtirish
+    if len(words) <= 5:
+        for pattern in META_QUERY_PATTERNS:
+            pattern_lower = pattern.lower()
+            if normalized == pattern_lower:
+                logger.debug(f"Meta-savol aniqlandi (to'liq mos): '{text}' → pattern: '{pattern}'")
+                return True
+            # Xabar pattern bilan boshlansa va qolgan qismi faqat meta/stopword bo'lsa
+            if normalized.startswith(pattern_lower + " "):
+                remaining = normalized[len(pattern_lower):].strip()
+                if not remaining or all(w in _all_meta_tokens for w in remaining.split()):
+                    logger.debug(f"Meta-savol aniqlandi (faqat meta): '{text}' → pattern: '{pattern}'")
+                    return True
+    else:
+        # UZUN xabarlar (6+ so'z) hech qachon meta hisoblanmaydi (savol bor)
+        return False
+
+    # Qo'shimcha: qisqa maxsus meta so'zlarni tekshirish
+    meta_words = ["kimsan", "kimsiz", "nima qila olasan", "nima qila olasiz"]
+    if len(words) <= 3:
+        for word in meta_words:
+            if normalized == word or normalized.startswith(word) or normalized.endswith(word):
+                logger.debug(f"Meta-so'z aniqlandi: '{word}' in '{text}'")
+                return True
+
+    return False
+
 
 def _tokenize(text: str) -> list[str]:
     """Matnni tokenizatsiya qiladi (kichik harf, maxsus belgilarni olib tashlash)."""
@@ -92,6 +166,9 @@ def search_knowledge(
     """
     Knowledge base'dan savol bo'yicha eng mos yozuvlarni qidiradi.
 
+    MUHIM: Meta-savollar (bot identifikatsiyasi, salomlashish va h.k.)
+    uchun KB qidiruvini o'tkazib yuboradi va bo'sh list qaytaradi.
+
     Args:
         db: DB sessiyasi
         query: Foydalanuvchi savoli
@@ -101,6 +178,12 @@ def search_knowledge(
     Returns:
         Ball bo'yicha tartiblangan KnowledgeBase ob'ektlari ro'yxati
     """
+    # ── META-SAVOL FILTRI ─────────────────────────────────────────────────────
+    if is_meta_query(query):
+        logger.info(f"Meta-savol aniqlandi, KB qidiruvini o'tkazib yuborildi: '{query}'")
+        return []
+    # ─────────────────────────────────────────────────────────────────────────
+
     try:
         entries = get_all_knowledge_entries(db)
 

@@ -1,5 +1,5 @@
 """
-database/crud.py — Ma'lumotlar bazasi CRUD funksiyalari.
+database/crud.py — Database CRUD functions.
 
 Audit tuzatishi:
   - _cleanup_old_messages: subquery() → select().scalar_subquery()
@@ -116,7 +116,7 @@ def get_all_users(db: Session) -> list[int]:
         rows = db.query(Conversation.user_id).distinct().all()
         return [r[0] for r in rows]
     except Exception as e:
-        logger.error(f"Foydalanuvchilar ro'yxatini olishda xato: {e}")
+        logger.error(f"Users ro'yxatini olishda xato: {e}")
         return []
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -445,7 +445,7 @@ def update_escalation_status(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def get_setting(db: Session, key: str, default: str = "") -> str:
-    """Kalit bo'yicha sozlamani qaytaradi."""
+    """Key bo'yicha sozlamani qaytaradi."""
     try:
         setting = db.query(AdminSetting).filter(AdminSetting.key == key).first()
         return setting.value if setting else default
@@ -530,7 +530,7 @@ def get_orders_by_status(
             q = q.filter(Order.holat == holat)
         return q.order_by(desc(Order.created_at)).all()
     except Exception as e:
-        logger.error(f"Buyurtmalarni olishda xato: {e}")
+        logger.error(f"Ordersni olishda xato: {e}")
         return []
 
 
@@ -656,7 +656,7 @@ def set_bot_config(
         # Konsolga log (Vazifa 4 talabi)
         logger.info(
             f"🔧 BOT CONFIG [{action.upper()}]: '{key_name}' | "
-            f"Admin: {admin_name} | Vaqt: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')}"
+            f"Admin: {admin_name} | Time: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')}"
         )
         return record
     except Exception as e:

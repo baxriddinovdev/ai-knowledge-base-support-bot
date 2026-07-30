@@ -15,14 +15,14 @@
     <form method="GET" action="/admin/escalations" style="display:flex; gap:10px; align-items:center;">
         <label style="font-size:13px; white-space:nowrap;">Status bo'yicha filter:</label>
         <select name="filter_status" style="width:200px;">
-            <option value="">Barchasi</option>
+            <option value="">All</option>
             {% for s in statuses %}
             <option value="{{ s }}" {% if filter_status == s %}selected{% endif %}>{{ s }}</option>
             {% endfor %}
         </select>
         <button type="submit" class="btn btn-primary btn-sm">Filter</button>
         {% if filter_status %}
-        <a href="/admin/escalations" class="btn btn-secondary btn-sm">Tozalash</a>
+        <a href="/admin/escalations" class="btn btn-secondary btn-sm">Clear</a>
         {% endif %}
     </form>
 </div>

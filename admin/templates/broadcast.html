@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Reklama Yuborish{% endblock %}
+{% block title %}Broadcast{% endblock %}
 {% block content %}
-<div class="page-header"><h1>📢 Reklama Yuborish</h1></div>
+<div class="page-header"><h1>📢 Broadcast</h1></div>
 
 {% if success %}<div class="alert alert-success">✅ {{ success }}</div>{% endif %}
 {% if error %}<div class="alert alert-error">❌ {{ error }}</div>{% endif %}
 
 <div class="card">
-    <h2>Yangi xabar yuborish</h2>
+    <h2>New xabar yuborish</h2>
     <p style="color:#666;font-size:13px;margin-bottom:12px;">Jami foydalanuvchilar: <b>{{ total_users }}</b></p>
     <form method="POST" action="/admin/broadcast" id="bcast-form" enctype="multipart/form-data">
         <div class="form-group">
             <label>Xabar matni *</label>
-            <textarea name="message_text" rows="5" required placeholder="Salom! Yangi aksiya boshland..."></textarea>
+            <textarea name="message_text" rows="5" required placeholder="Salom! New aksiya boshland..."></textarea>
         </div>
         <div class="form-group">
             <label>Rasm yuklash (ixtiyoriy)</label>
@@ -29,7 +29,7 @@
 <div class="card">
     <h2>Yuborilgan xabarlar</h2>
     <table>
-        <thead><tr><th>#</th><th>Matn</th><th>Jami</th><th>Yuborildi</th><th>Xato</th><th>Status</th><th>Vaqt</th></tr></thead>
+        <thead><tr><th>#</th><th>Matn</th><th>Jami</th><th>Yuborildi</th><th>Error</th><th>Status</th><th>Time</th></tr></thead>
         <tbody>
         {% for b in broadcasts %}
         <tr id="row-{{ b.id }}">
@@ -39,7 +39,7 @@
             <td id="sent-{{ b.id }}">{{ b.sent_count }}</td>
             <td id="fail-{{ b.id }}">{{ b.failed_count }}</td>
             <td id="st-{{ b.id }}">
-                <span class="badge {% if b.status == 'tugallandi' %}badge-resolved{% elif b.status == 'yuborilmoqda' %}badge-in_progress{% else %}badge-pending{% endif %}">
+                <span class="badge {% if b.status == 'completed' %}badge-resolved{% elif b.status == 'sending' %}badge-in_progress{% else %}badge-pending{% endif %}">
                     {{ b.status }}
                 </span>
             </td>
@@ -56,12 +56,12 @@
 function updateActive() {
     document.querySelectorAll('[id^="st-"]').forEach(el => {
         const bid = el.id.replace('st-','');
-        if (el.textContent.trim() === 'yuborilmoqda') {
+        if (el.textContent.trim() === 'sending') {
             fetch('/admin/broadcast/' + bid + '/status')
                 .then(r => r.json()).then(d => {
                     document.getElementById('sent-'+bid).textContent = d.sent;
                     document.getElementById('fail-'+bid).textContent = d.failed;
-                    if (d.status !== 'yuborilmoqda') location.reload();
+                    if (d.status !== 'sending') location.reload();
                 }).catch(()=>{});
         }
     });

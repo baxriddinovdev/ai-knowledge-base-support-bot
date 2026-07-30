@@ -1,7 +1,7 @@
 """
-database/models.py — SQLAlchemy ORM modellari.
+database/models.py — SQLAlchemy ORM models.
 
-Jadvallar:
+Tables:
   - conversations   : foydalanuvchi suhbat tarixi
   - knowledge_base  : mahsulot/xizmat ma'lumotlar bazasi
   - escalations     : operatorga uzatilgan murojаatlar
@@ -40,7 +40,7 @@ class OrderStatus(str, enum.Enum):
     rad_etildi      = "rad_etildi"
 
 
-# ─── Mavjud jadvallar ─────────────────────────────────────────────────────────
+# ─── Existing tables ─────────────────────────────────────────────────────────
 
 class Conversation(Base):
     __tablename__ = "conversations"
@@ -93,7 +93,7 @@ class AdminSetting(Base):
 
 
 class Order(Base):
-    """Buyurtmalar — yarim-avtomat to'lov tizimi."""
+    """Orders — yarim-avtomat to'lov tizimi."""
     __tablename__ = "orders"
     id                 = Column(Integer, primary_key=True, autoincrement=True)
     user_id            = Column(BigInteger, nullable=False, index=True)
@@ -123,8 +123,8 @@ class BlockedUser(Base):
 
     id         = Column(Integer, primary_key=True, autoincrement=True)
     user_id    = Column(BigInteger, unique=True, nullable=False, index=True)
-    blocked_by = Column(String(100), nullable=True) # Kim blokladi
-    reason     = Column(Text, nullable=True)        # Sabab
+    blocked_by = Column(String(100), nullable=True) # Blocked by
+    reason     = Column(Text, nullable=True)        # Reason
     blocked_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     def __repr__(self):

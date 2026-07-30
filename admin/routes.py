@@ -347,11 +347,11 @@ async def bot_settings_update_one(request: Request, admin: dict = Depends(requir
     
     elif field == "admin_password" and v:
         if len(v) < 6:
-            return RedirectResponse("/admin/bot-settings?error=Parol+kamida+6+belgi+bolishi+kerak", 302)
+            return RedirectResponse("/admin/bot-settings?error=Password+kamida+6+belgi+bolishi+kerak", 302)
         from database.crud import _hash_password
         new_hash = _hash_password(v)
         crud.set_setting(db, "admin_panel_password", new_hash)
-        return RedirectResponse("/admin/bot-settings?success=Parol+yangilandi", 302)
+        return RedirectResponse("/admin/bot-settings?success=Password+yangilandi", 302)
     
     return RedirectResponse("/admin/bot-settings?error=Qiymat+kiritilmadi", 302)
 
@@ -467,7 +467,7 @@ async def knowledge_import_csv(request: Request, admin: str = Depends(require_au
         ki = fn.index("keywords") if "keywords" in fn else (2 if len(fn)>2 else -1)
         
         if ci == -1:
-             return RedirectResponse("/admin/knowledge?error=Faylda kamida 2 ta ustun bo'lishi kerak (Sarlavha va Kontent)", 302)
+             return RedirectResponse("/admin/knowledge?error=Faylda kamida 2 ta ustun bo'lishi kerak (Sarlavha va Content)", 302)
              
         for row in reader[1:]:
             if not any(row): continue
@@ -641,7 +641,7 @@ async def order_no(request: Request, oid: int, admin: str = Depends(require_auth
     if not o: raise HTTPException(404)
     bot = getattr(request.app.state, "bot_instance", None)
     if bot:
-        matn = f"❌ Buyurtma #{o.id} rad etildi." + (f"\nSabab: {sabab}" if sabab else "")
+        matn = f"❌ Buyurtma #{o.id} rad etildi." + (f"\nReason: {sabab}" if sabab else "")
         try:
             await asyncio.wait_for(bot.send_message(o.user_id, matn, parse_mode="HTML"), timeout=10)
         except Exception: pass
@@ -710,7 +710,7 @@ async def export_users(admin: str = Depends(require_auth), db: Session = Depends
     writer = csv.writer(output, delimiter=';') # Yevropa/MDH davlatlari excelida ';' ishlatiladi
     
     # Sarlavha
-    writer.writerow(["Foydalanuvchi ID", "Kim tomondan", "Xabar", "Vaqti"])
+    writer.writerow(["Foydalanuvchi ID", "Kim tomondan", "Xabar", "Timei"])
     
     for c in conversations:
         role = "Mijoz" if c.role == "user" else "Bot/Operator"
@@ -764,13 +764,13 @@ async def factory_reset_execute(
     if admin.get("role") != "superadmin":
         return RedirectResponse("/admin/?error=Ruxsat+yoq", 302)
 
-    # Parolni tekshirish
+    # Passwordni tekshirish
     db_password = crud.get_setting(db, "admin_panel_password", "")
     effective_password = db_password if db_password else ADMIN_PANEL_PASSWORD
     if not _verify_password(confirm_password, effective_password):
         return templates.TemplateResponse(
             "factory_reset.html",
-            {"request": request, "admin": admin, "error": "❌ Parol noto'g'ri! Qayta urinib ko'ring."},
+            {"request": request, "admin": admin, "error": "❌ Password noto'g'ri! Qayta urinib ko'ring."},
             status_code=400,
         )
 
@@ -800,33 +800,33 @@ async def factory_reset_execute(
         # 1. Conversations
         ws1 = wb.active
         ws1.title = "Conversations"
-        _style_header(ws1, ["ID", "User ID", "Rol", "Xabar", "Vaqt"])
+        _style_header(ws1, ["ID", "User ID", "Rol", "Xabar", "Time"])
         for c in db.query(Conversation).order_by(Conversation.created_at).all():
             ws1.append([c.id, c.user_id, c.role, c.message, str(c.created_at)])
 
         # 2. Orders
         ws2 = wb.create_sheet("Orders")
-        _style_header(ws2, ["ID", "User ID", "Mahsulot", "Miqdor", "Narx", "Holat", "Vaqt"])
+        _style_header(ws2, ["ID", "User ID", "Mahsulot", "Miqdor", "Narx", "Holat", "Time"])
         for o in db.query(Order).order_by(Order.created_at).all():
             ws2.append([o.id, o.user_id, o.mahsulot_nomi, o.miqdor,
                         str(o.narx or ""), o.holat.value, str(o.created_at)])
 
         # 3. Knowledge Base
         ws3 = wb.create_sheet("Knowledge Base")
-        _style_header(ws3, ["ID", "Sarlavha", "Kontent", "Kalit so'zlar", "Yaratildi"])
+        _style_header(ws3, ["ID", "Sarlavha", "Content", "Key so'zlar", "Yaratildi"])
         for k in db.query(KnowledgeBase).order_by(KnowledgeBase.id).all():
             ws3.append([k.id, k.title, k.content, k.keywords, str(k.created_at)])
 
         # 4. Escalations
         ws4 = wb.create_sheet("Escalations")
-        _style_header(ws4, ["ID", "User ID", "Xabar", "Operator javobi", "Status", "Vaqt"])
+        _style_header(ws4, ["ID", "User ID", "Xabar", "Operator javobi", "Status", "Time"])
         for e in db.query(Escalation).order_by(Escalation.created_at).all():
             ws4.append([e.id, e.user_id, e.user_message,
                         e.operator_reply or "", e.status.value, str(e.created_at)])
 
         # 5. Bot Config (ochiq holda — backup uchun kerak)
         ws5 = wb.create_sheet("Bot Config")
-        _style_header(ws5, ["Kalit", "Qiymat (ochiq)", "Yangilandi"])
+        _style_header(ws5, ["Key", "Qiymat (ochiq)", "Yangilandi"])
         for bc in db.query(BotConfig).all():
             decrypted_val = decrypt(bc.encrypted_value)
             ws5.append([bc.key_name, decrypted_val, str(bc.updated_at)])

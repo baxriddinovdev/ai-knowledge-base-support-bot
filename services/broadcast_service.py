@@ -1,4 +1,4 @@
-"""services/broadcast_service.py — Mass mailing, soniyasiga ~20 xabar."""
+"""services/broadcast_service.py — Mass mailing, ~20 messages per second."""
 import asyncio, logging
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError, TelegramBadRequest
@@ -17,7 +17,7 @@ async def send_broadcast(bot: Bot, broadcast_id: int) -> None:
             image_file_id = b.image_file_id
             message_text = b.message_text
 
-        # 1-QADAM: Agar rasm kompyuter (server) xotirasida bo'lsa, uni Telegramga yuklab, file_id sini olamiz va xotirani tozalaymiz.
+        # 1-STEP: Agar rasm kompyuter (server) xotirasida bo'lsa, uni Telegramga yuklab, file_id sini olamiz va xotirani tozalaymiz.
         if image_file_id and image_file_id.startswith("data/"):
             from aiogram.types import FSInputFile
             import os
@@ -29,7 +29,7 @@ async def send_broadcast(bot: Bot, broadcast_id: int) -> None:
                 
             try:
                 photo = FSInputFile(image_file_id)
-                msg = await bot.send_photo(chat_id=int(admin_id), photo=photo, caption="📸 Reklama rasmi tayyorlanmoqda (keshlanmoqda)...")
+                msg = await bot.send_photo(chat_id=int(admin_id), photo=photo, caption="📸 Preparing broadcast image (keshlanmoqda)...")
                 file_id = msg.photo[-1].file_id
                 
                 with get_sync_session() as db:
@@ -47,7 +47,7 @@ async def send_broadcast(bot: Bot, broadcast_id: int) -> None:
                 logger.error(f"Reklama rasmini keshida saqlash xatosi: {e}")
                 image_file_id = None
 
-        # 2-QADAM: Ommaviy yuborish jarayoni
+        # 2-STEP: Ommaviy yuborish jarayoni
         sent = failed = 0
         for i, uid in enumerate(user_ids):
             try:

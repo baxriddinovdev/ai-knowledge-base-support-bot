@@ -41,7 +41,7 @@
 </style>
 
 <div class="wizard-wrap">
-  <h1 style="text-align:center; margin-bottom: 8px;">🤖 Botni Sozlash Sehrgari</h1>
+  <h1 style="text-align:center; margin-bottom: 8px;">🤖 Setup Wizard</h1>
   <p style="text-align:center; color:#666; margin-bottom: 32px;">5 oddiy qadamda botingizni ishga tushiring</p>
 
   {% if error %}
@@ -110,7 +110,7 @@
         4. <code>gsk_xxxxxx</code> ko'rinishidagi keyni quyida kiriting
       </div>
       <div class="wizard-field">
-        <label>🔑 API Kalit</label>
+        <label>🔑 API Key</label>
         <input type="password" name="ai_api_key" placeholder="gsk_... yoki sk-..." required>
       </div>
       <div class="wizard-field">
@@ -156,7 +156,7 @@
     <!-- STEP 4: Admin Telegram ID -->
     {% elif step == 4 %}
     <div class="wizard-title">👤 Qadam 4: Sizning Telegram ID ingiz</div>
-    <div class="wizard-sub">Buyurtmalar va murojaat xabarlarini qabul qilish uchun kerak</div>
+    <div class="wizard-sub">Orders va murojaat xabarlarini qabul qilish uchun kerak</div>
 
     <div style="background:#f8f9ff; border-radius:10px; padding:16px; margin-bottom:20px; font-size:13px; line-height:1.8;">
       <b>Telegram ID ni qanday bilish:</b><br>
@@ -188,7 +188,7 @@
         <div>1. Telegramda <b>@{{ bot_username }}</b> ga kiring</div>
         <div>2. <code>/start</code> yuboring — bot salomlashishi kerak</div>
         <div>3. Mahsulotlaringizni qo'shish: <a href="/admin/knowledge">Knowledge Base</a></div>
-        <div>4. Buyurtmalarni kuzatish: <a href="/admin/orders">Buyurtmalar</a></div>
+        <div>4. Ordersni kuzatish: <a href="/admin/orders">Orders</a></div>
       </div>
 
       <a href="/admin/" class="wizard-btn" style="display:inline-block; text-decoration:none; padding:14px 40px;">

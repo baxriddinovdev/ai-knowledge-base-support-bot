@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Buyurtmalar{% endblock %}
+{% block title %}Orders{% endblock %}
 
 {% block content %}
 <div class="page-header">
-    <h1>🛒 Buyurtmalar</h1>
+    <h1>🛒 Orders</h1>
 </div>
 
 {% if success %}
@@ -15,14 +15,14 @@
     <form method="GET" action="/admin/orders" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
         <label style="font-size:13px; white-space:nowrap;">Status:</label>
         <select name="filter_status" style="width:200px;">
-            <option value="">Barchasi</option>
+            <option value="">All</option>
             {% for s in statuses %}
             <option value="{{ s }}" {% if filter_status == s %}selected{% endif %}>{{ s }}</option>
             {% endfor %}
         </select>
         <button type="submit" class="btn btn-primary btn-sm">Filter</button>
         {% if filter_status %}
-        <a href="/admin/orders" class="btn btn-secondary btn-sm">Tozalash</a>
+        <a href="/admin/orders" class="btn btn-secondary btn-sm">Clear</a>
         {% endif %}
     </form>
 </div>
@@ -70,7 +70,7 @@
         </div>
         {% endif %}
 
-        <!-- Amallar -->
+        <!-- Actionlar -->
         {% if order.holat.value == 'tolov_yuborildi' %}
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
             <!-- Tasdiqlash -->

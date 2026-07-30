@@ -1,5 +1,5 @@
 """
-database/db.py — Ma'lumotlar bazasi ulanishi va sessiya boshqaruvi.
+database/db.py — Database connection and session management.
 
 SQLite: connect_args={"check_same_thread": False} — threading cheklovi olib tashlanadi.
 PostgreSQL: faqat DATABASE_URL ni o'zgartirish yetarli, kod o'zgarmaydi.
@@ -106,7 +106,7 @@ class get_sync_session:
     """
     Aiogram handler'lar uchun context manager sessiya.
 
-    Ishlatilishi:
+    Usage:
         with get_sync_session() as db:
             result = db.query(...)
     """

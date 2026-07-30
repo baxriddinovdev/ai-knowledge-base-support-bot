@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-reset_template.py — Loyihani sof shablon holatiga qaytarish.
+reset_template.py — Reset project to clean template state.
 
 Barcha biznes ma'lumotlari, bot sozlamalari (token, API key) va test
-yozuvlarini o'chiradi. Admin panel orqali Setup Wizard qayta ishga tushadi.
+yozuvlarini o'chiradi. Setup Wizard will restart through admin panel.
 
 Ishlatish:
     python reset_template.py

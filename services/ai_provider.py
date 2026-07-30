@@ -17,7 +17,7 @@ def _rate_limit_user_message(error: Exception) -> str:
     if "tokens per day" in msg or "tpd" in msg:
         return (
             "Kechirasiz, AI kunlik limiti tugadi. "
-            "Admin panel → Bot Sozlamalari dan yangi API kalit yoki boshqa provayder (masalan, Gemini) kiriting."
+            "Admin panel → Bot Settings dan yangi API kalit yoki boshqa provayder (masalan, Gemini) kiriting."
         )
     return "Kechirasiz, hozir juda ko'p so'rovlar kelmoqda. Biroz kutib qayta urinib ko'ring."
 
@@ -36,9 +36,9 @@ class OpenAICompatibleProvider(AIProvider):
             full_system = system_prompt
             if knowledge_context:
                 full_system += (
-                    "\n\n--- Kompaniya ma'lumotlar bazasi ---\n"
+                    "\n\n--- Katalog va ma'lumotnoma ---\n"
                     + knowledge_context
-                    + "\n--- Ma'lumotlar bazasi tugadi ---"
+                    + "\n--- Katalog tugadi ---"
                 )
 
             messages = [{"role": "system", "content": full_system}]
@@ -89,9 +89,9 @@ class GeminiProvider(AIProvider):
             full_system = system_prompt
             if knowledge_context:
                 full_system += (
-                    "\n\n--- Kompaniya ma'lumotlar bazasi ---\n"
+                    "\n\n--- Katalog va ma'lumotnoma ---\n"
                     + knowledge_context
-                    + "\n--- Ma'lumotlar bazasi tugadi ---"
+                    + "\n--- Katalog tugadi ---"
                 )
 
             model = genai.GenerativeModel(self.model_name, system_instruction=full_system)
@@ -150,7 +150,7 @@ async def generate_response(system_prompt: str, conversation_history: list[dict]
         model = get_bot_config(db, "AI_MODEL", OPENAI_MODEL)
         base_url = get_bot_config(db, "AI_BASE_URL", os.getenv("AI_BASE_URL", "https://api.groq.com/openai/v1"))
         
-        # Orqaga moslik uchun agar API_KEY yo'q bo'lsa GROQ_API_KEY qidirish
+        # Back moslik uchun agar API_KEY yo'q bo'lsa GROQ_API_KEY qidirish
         if not api_key:
             api_key = get_bot_config(db, "GROQ_API_KEY", "")
 

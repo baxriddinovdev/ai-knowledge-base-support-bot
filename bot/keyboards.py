@@ -1,5 +1,5 @@
 """
-bot/keyboards.py — Telegram inline va reply klaviaturalari.
+bot/keyboards.py — Telegram inline and reply keyboards.
 """
 
 from aiogram.types import (
@@ -30,19 +30,19 @@ def get_escalation_keyboard() -> InlineKeyboardMarkup:
 def get_order_keyboard() -> ReplyKeyboardMarkup:
     builder = ReplyKeyboardBuilder()
     builder.add(KeyboardButton(text="🛒 Buyurtma berish"))
-    builder.add(KeyboardButton(text="❌ Bekor qilish"))
+    builder.add(KeyboardButton(text="❌ Cancel"))
     builder.adjust(2)
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=True)
 
 
 def get_cancel_order_keyboard() -> ReplyKeyboardMarkup:
     builder = ReplyKeyboardBuilder()
-    builder.add(KeyboardButton(text="❌ Bekor qilish"))
+    builder.add(KeyboardButton(text="❌ Cancel"))
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
 
 
 def get_subscribe_keyboard(channels: list[str]) -> InlineKeyboardMarkup:
-    """Majburiy kanal a'zoligi uchun inline klaviatura."""
+    """Required channel subscription uchun inline klaviatura."""
     builder = InlineKeyboardBuilder()
     for ch in channels:
         # @kanal1 → https://t.me/kanal1
@@ -57,7 +57,7 @@ def get_phone_keyboard() -> ReplyKeyboardMarkup:
     """Telefon raqam so'rash uchun — Telegram contact share tugmasi."""
     builder = ReplyKeyboardBuilder()
     builder.add(KeyboardButton(text="📱 Raqamni ulashish", request_contact=True))
-    builder.add(KeyboardButton(text="❌ Bekor qilish"))
+    builder.add(KeyboardButton(text="❌ Cancel"))
     builder.adjust(1)
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
 

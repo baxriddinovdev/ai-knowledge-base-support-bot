@@ -1,7 +1,7 @@
 """
-main.py — Dastur kirish nuqtasi.
+main.py — Application entry point.
 
-Xavfsizlik:
+Security:
   - admin_auth_middleware: barcha /admin/* yo'llar JWT orqali himoyalangan
   - SECRET_KEY config.py dan import qilinadi
 """
@@ -41,12 +41,12 @@ logger = logging.getLogger(__name__)
 # ─── Admin auth middleware ────────────────────────────────────────────────────
 
 _ADMIN_COOKIE = "admin_token"
-_AUTH_FREE_PATHS = {"/admin/login", "/admin/wizard", "/admin/auth"}   # Himoyasiz yo'llar
+_AUTH_FREE_PATHS = {"/admin/login", "/admin/wizard", "/admin/auth"}   # Unprotected paths
 
 
 async def admin_auth_middleware(request: Request, call_next):
     """
-    ASOSIY XAVFSIZLIK QATLAMI.
+    PRIMARY SECURITY LAYER.
 
     Barcha /admin/* so'rovlarini JWT cookie bilan himoyalaydi.
     Faqat /admin/login himoyasiz.
@@ -99,7 +99,7 @@ def _make_dispatcher() -> Dispatcher:
 
 
 async def restart_bot(app: FastAPI, new_token: str) -> bool:
-    """Botni qayta ishga tushirmasdan yangi token bilan qayta yaratadi."""
+    """Recreates bot with new token without restarting."""
     try:
         polling_task = getattr(app.state, "polling_task", None)
         if polling_task and not polling_task.done():
@@ -145,7 +145,7 @@ async def restart_bot(app: FastAPI, new_token: str) -> bool:
                 except asyncio.CancelledError:
                     pass
                 except Exception as e:
-                    logger.error(f"Polling xatosi: {e}", exc_info=True)
+                    logger.error(f"Polling error: {e}", exc_info=True)
 
             app.state.polling_task = asyncio.create_task(_run_polling())
             logger.info("✅ Bot yangi token bilan qayta yaratildi (polling).")
@@ -157,18 +157,18 @@ async def restart_bot(app: FastAPI, new_token: str) -> bool:
 
 
 def _resolve_bot_token() -> str | None:
-    """Faqat bazadan token oladi. Yo'q bo'lsa None qaytaradi (Wizard kerak)."""
+    """Only reads token from database. Returns None if not found (Wizard needed)."""
     try:
         from database.db import get_sync_session
         from database.crud import get_bot_config
         with get_sync_session() as db:
             token = get_bot_config(db, "BOT_TOKEN")
             if token:
-                logger.info("Bot token bazadan olindi.")
+                logger.info("Bot token retrieved from database.")
                 return token
     except Exception as e:
-        logger.debug(f"Bazadan token olishda xato: {e}")
-    logger.warning("BOT_TOKEN bazada topilmadi — Wizard orqali kiritish kerak.")
+        logger.debug(f"Error reading token from database: {e}")
+    logger.warning("BOT_TOKEN not found in database — Must be entered via Wizard.")
     return None
 
 
@@ -180,20 +180,20 @@ async def lifespan(app: FastAPI):
     app.state.dp = None
     app.state.polling_task = None
 
-    # 1. Konfiguratsiya
+    # 1. Configuration
     config_ok, xatolar = validate_config()
     if not config_ok:
         print_config_errors(xatolar)
-        logger.critical("Bot konfiguratsiya qilinmagan.")
+        logger.critical("Bot is not configured.")
     else:
-        logger.info("✅ Konfiguratsiya tekshiruvi muvaffaqiyatli.")
+        logger.info("✅ Configuration validation successful.")
 
     # 2. DB
     try:
         check_database_volume_warning()
         create_tables()
     except Exception as e:
-        logger.error(f"DB jadval yaratishda xato: {e}", exc_info=True)
+        logger.error(f"Error creating DB tables: {e}", exc_info=True)
 
     # 3. Bot — faqat DB da token bo'lsa ishga tushadi
     token = _resolve_bot_token()
@@ -205,15 +205,15 @@ async def lifespan(app: FastAPI):
             app.state.dp = dp
 
             if WEBHOOK_URL:
-                logger.info(f"Webhook o'rnatilmoqda: {WEBHOOK_URL}")
+                logger.info(f"Setting up webhook: {WEBHOOK_URL}")
                 try:
                     await bot.set_webhook(url=WEBHOOK_URL, drop_pending_updates=True)
                     info = await bot.get_webhook_info()
-                    logger.info(f"✅ Webhook o'rnatildi: {info.url}")
+                    logger.info(f"✅ Webhook established: {info.url}")
                 except Exception as e:
-                    logger.error(f"Webhook xatosi: {e}", exc_info=True)
+                    logger.error(f"Webhook error: {e}", exc_info=True)
             else:
-                logger.warning("Polling rejimi (local dev).")
+                logger.warning("Polling mode (local dev).")
 
                 async def _run_polling():
                     try:
@@ -221,20 +221,20 @@ async def lifespan(app: FastAPI):
                     except asyncio.CancelledError:
                         pass
                     except Exception as e:
-                        logger.error(f"Polling xatosi: {e}", exc_info=True)
+                        logger.error(f"Polling error: {e}", exc_info=True)
 
                 app.state.polling_task = asyncio.create_task(_run_polling())
 
-            logger.info(f"✅ Bot ishga tushdi! Port: {PORT}")
+            logger.info(f"✅ Bot started! Port: {PORT}")
         except Exception as e:
-            logger.error(f"Bot yaratishda xato: {e}", exc_info=True)
+            logger.error(f"Error creating bot: {e}", exc_info=True)
     else:
         logger.warning("⚠️  BOT_TOKEN yo'q — Admin Wizard orqali sozlang: /admin")
 
     yield
 
     # Shutdown
-    logger.info("Bot to'xtatilmoqda...")
+    logger.info("Bot shutting down...")
     if app.state.polling_task:
         app.state.polling_task.cancel()
         try:
@@ -250,7 +250,7 @@ async def lifespan(app: FastAPI):
                 pass
         try:
             await bot.session.close()
-            logger.info("Bot sessiyasi yopildi.")
+            logger.info("Bot session closed.")
         except Exception:
             pass
 
@@ -295,7 +295,7 @@ async def telegram_webhook(request: Request) -> Response:
         update = Update.model_validate(body, context={"bot": bot})
         await dp.feed_update(bot=bot, update=update)
     except Exception as e:
-        logger.error(f"Webhook xatosi: {e}", exc_info=True)
+        logger.error(f"Webhook error: {e}", exc_info=True)
     return Response(status_code=200)
 
 

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}⚠️ Tizimni Tozalash — Factory Reset{% endblock %}
+{% block title %}⚠️ Tizimni Clear — Factory Reset{% endblock %}
 
 {% block content %}
 <div class="page-header">
-    <h1>⚠️ Tizimni To'liq Tozalash</h1>
+    <h1>⚠️ Tizimni To'liq Clear</h1>
 </div>
 
 {% if error %}
@@ -12,7 +12,7 @@
 
 <!-- Ogohlantirish bloki -->
 <div class="card" style="border-left: 5px solid #e74c3c; background: #fff5f5;">
-    <h2 style="color: #c0392b;">🚨 DIQQAT! Bu amal qaytarib bo'lmaydi!</h2>
+    <h2 style="color: #c0392b;">🚨 WARNING! Bu amal qaytarib bo'lmaydi!</h2>
     <p style="font-size: 14px; color: #555; margin-bottom: 18px;">
         Ushbu tugma <strong>barcha ma'lumotlarni</strong> bazadan to'liq o'chiradi va tizimni yangi mijozga 
         topshirishga tayyor holga keltiradi.
@@ -25,18 +25,18 @@
                 🗑️ O'CHIRILADI:
             </div>
             <ul style="margin: 0; padding-left: 18px; color: #555; line-height: 1.8;">
-                <li>Barcha foydalanuvchilar va suhbatlar</li>
-                <li>Barcha buyurtmalar</li>
+                <li>All foydalanuvchilar va suhbatlar</li>
+                <li>All buyurtmalar</li>
                 <li>Knowledge Base (mahsulotlar)</li>
                 <li>Operator murojaatlari (escalations)</li>
                 <li>Reklama tarixi (broadcasts)</li>
                 <li><strong>Bot tokeni va API kaliti</strong></li>
-                <li>Barcha audit loglar</li>
+                <li>All audit loglar</li>
                 <li>Rasm va media fayllar</li>
             </ul>
         </div>
 
-        <!-- Saqlanadigan narsalar -->
+        <!-- Preservedgan narsalar -->
         <div style="padding: 16px; background: #d4edda; border-radius: 10px; border: 1px solid #c3e6cb;">
             <div style="font-weight: 700; color: #155724; margin-bottom: 10px; font-size: 15px;">
                 ✅ SAQLANADI:
@@ -49,7 +49,7 @@
             <div style="margin-top: 14px; padding: 12px; background: #fff3cd; border-radius: 8px; border: 1px solid #ffc107;">
                 <div style="font-weight: 700; color: #856404; margin-bottom: 6px;">📥 AVVAL BACKUP:</div>
                 <p style="margin: 0; font-size: 13px; color: #555;">
-                    Tozalashdan <strong>oldin</strong> barcha ma'lumotlar Excel fayl sifatida 
+                    Cleardan <strong>oldin</strong> barcha ma'lumotlar Excel fayl sifatida 
                     avtomatik yuklab beriladi. Faylni xavfsiz joyga saqlang!
                 </p>
             </div>
@@ -63,7 +63,7 @@
     <ol style="line-height: 2.2; color: #444; font-size: 14px; padding-left: 20px;">
         <li>Parolni tasdiqlaysiz</li>
         <li><strong>Excel backup fayli</strong> avtomatik yuklab olinadi (barcha ma'lumotlar)</li>
-        <li>Barcha jadvallar tozalanadi</li>
+        <li>All jadvallar tozalanadi</li>
         <li>Bot to'xtatiladi</li>
         <li>Login sahifasiga yo'naltirilasiz (qayta sozlash uchun)</li>
     </ol>
@@ -98,7 +98,7 @@
     </form>
 
     <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #eee;">
-        <a href="/admin/bot-settings" class="btn btn-secondary">← Bekor qilish</a>
+        <a href="/admin/bot-settings" class="btn btn-secondary">← Cancel qilish</a>
     </div>
 </div>
 
@@ -113,10 +113,10 @@ function confirmReset() {
     var confirmed = confirm(
         '⚠️ OXIRGI OGOHLANTIRISH!\n\n' +
         'Siz haqiqatan ham:\n' +
-        '• Barcha foydalanuvchi ma\'lumotlarini\n' +
+        '• All foydalanuvchi ma\'lumotlarini\n' +
         '• Knowledge Base yozuvlarini\n' +
         '• Bot tokenini va API kalitini\n' +
-        '• Barcha buyurtma va suhbatlarni\n\n' +
+        '• All buyurtma va suhbatlarni\n\n' +
         'O\'CHIRISHNI tasdiqlaysizmi?\n\n' +
         'Bu amal QAYTARIB BO\'LMAYDI!\n' +
         '(Backup fayl avtomatik yuklanadi)'

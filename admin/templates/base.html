@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="uz">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -94,8 +94,8 @@
                 // Tema ranglarini moslashtirish (ixtiyoriy)
                 const tgTheme = window.Telegram.WebApp.themeParams;
                 if(tgTheme && tgTheme.bg_color) {
-                    // Agar dark mode bo'lsa background qorayadi
-                    // (Hozircha faqat webapp ready bo'lishi va expand bo'lishi etarli)
+                    // Theme customization (optional)
+                // Currently just ensures WebApp is ready and expanded
                 }
             }
         });
@@ -110,31 +110,31 @@
         <h1>🤖 AI Support Bot — Admin Panel</h1>
     </div>
     {% if request.cookies.get('admin_token') %}
-    <a href="/admin/logout">Chiqish →</a>
+    <a href="/admin/logout">Logout →</a>
     {% endif %}
 </nav>
 
 {% if request.cookies.get('admin_token') %}
 <div class="overlay" onclick="toggleSidebar()"></div>
 <div class="sidebar">
-    <div class="section-title">Bosh sahifa</div>
+    <div class="section-title">Overview</div>
     <a href="/admin/" {% if request.url.path == '/admin/' %}class="active"{% endif %}>📊 Dashboard</a>
-    <a href="/admin/statistics" {% if request.url.path == '/admin/statistics' %}class="active"{% endif %}>📈 Statistika</a>
+    <a href="/admin/statistics" {% if request.url.path == '/admin/statistics' %}class="active"{% endif %}>📈 Statistics</a>
 
-    <div class="section-title">Kontent</div>
+    <div class="section-title">Content</div>
     <a href="/admin/knowledge" {% if 'knowledge' in request.url.path %}class="active"{% endif %}>📚 Knowledge Base</a>
     
-    <div class="menu-label">SOZLAMALAR</div>
+    <div class="menu-label">SETTINGS</div>
     <a href="/admin/settings" {% if request.url.path == '/admin/settings' %}class="active"{% endif %}>⚙️ System Prompt</a>
     {% if admin and admin.role == 'superadmin' %}
-    <a href="/admin/bot-settings" {% if 'bot-settings' in request.url.path %}class="active"{% endif %}>🔐 Bot Sozlamalari</a>
+    <a href="/admin/bot-settings" {% if 'bot-settings' in request.url.path %}class="active"{% endif %}>🔐 Bot Settings</a>
     {% endif %}
 
-    <div class="section-title">Foydalanuvchilar</div>
-    <a href="/admin/users" {% if 'users' in request.url.path %}class="active"{% endif %}>👥 Foydalanuvchilar</a>
-    <a href="/admin/escalations" {% if 'escalations' in request.url.path %}class="active"{% endif %}>🔔 Murojаatlar</a>
-    <a href="/admin/orders" {% if 'orders' in request.url.path %}class="active"{% endif %}>🛒 Buyurtmalar</a>
-    <a href="/admin/broadcast" {% if 'broadcast' in request.url.path %}class="active"{% endif %}>📢 Reklama Yuborish</a>
+    <div class="section-title">Users</div>
+    <a href="/admin/users" {% if 'users' in request.url.path %}class="active"{% endif %}>👥 Users</a>
+    <a href="/admin/escalations" {% if 'escalations' in request.url.path %}class="active"{% endif %}>🔔 Requests</a>
+    <a href="/admin/orders" {% if 'orders' in request.url.path %}class="active"{% endif %}>🛒 Orders</a>
+    <a href="/admin/broadcast" {% if 'broadcast' in request.url.path %}class="active"{% endif %}>📢 Broadcast</a>
 </div>
 {% endif %}
 

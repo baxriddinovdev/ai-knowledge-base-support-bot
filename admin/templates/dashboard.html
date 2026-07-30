@@ -4,32 +4,32 @@
 {% block content %}
 <div class="page-header">
     <h1>📊 Dashboard</h1>
-    <span style="font-size:13px; color:#666;">Salom, <b>{{ admin }}</b> 👋</span>
+    <span style="font-size:13px; color:#666;">Welcome, <b>{{ admin }}</b> 👋</span>
 </div>
 
 {% if not bot_configured %}
 <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:10px; padding:16px 20px; margin-bottom:20px; display:flex; align-items:center; gap:14px;">
     <span style="font-size:24px;">⚠️</span>
     <div>
-        <strong>Bot hali sozlanmagan!</strong><br>
-        <span style="font-size:13px; color:#666;">Bot tokenini va AI kalitini kiritish uchun Sozlash Sehrgariga o'ting.</span>
+        <strong>Bot is not configured yet!</strong><br>
+        <span style="font-size:13px; color:#666;">Go to the Setup Wizard to enter your bot token and AI API key.</span>
     </div>
-    <a href="/admin/wizard?step=1" style="margin-left:auto; background:#ffc107; color:#333; padding:8px 18px; border-radius:8px; text-decoration:none; font-weight:600; white-space:nowrap;">🚀 Sozlash Sehrgari →</a>
+    <a href="/admin/wizard?step=1" style="margin-left:auto; background:#ffc107; color:#333; padding:8px 18px; border-radius:8px; text-decoration:none; font-weight:600; white-space:nowrap;">🚀 Setup Wizard →</a>
 </div>
 {% endif %}
 
 <div class="stats-grid">
     <div class="stat-card" style="border-top-color: #9b59b6;">
         <div class="value">{{ token_stats.bugun_token }}</div>
-        <div class="label">Bugun Sarflangan Token</div>
+        <div class="label">Tokens Used Today</div>
     </div>
     <div class="stat-card" style="border-top-color: #8e44ad;">
         <div class="value">{{ token_stats.jami_token }}</div>
-        <div class="label">Jami Sarflangan Token</div>
+        <div class="label">Total Tokens Used</div>
     </div>
     <div class="stat-card blue">
         <div class="value">{{ total_users }}</div>
-        <div class="label">Foydalanuvchilar</div>
+        <div class="label">Users</div>
     </div>
     <div class="stat-card green">
         <div class="value">{{ total_kb }}</div>
@@ -37,37 +37,37 @@
     </div>
     <div class="stat-card orange">
         <div class="value">{{ pending_escalations }}</div>
-        <div class="label">Kutilayotgan murojаatlar</div>
+        <div class="label">Pending Requests</div>
     </div>
     <div class="stat-card red">
         <div class="value">{{ pending_orders }}</div>
-        <div class="label">Tasdiq kutgan buyurtmalar</div>
+        <div class="label">Orders Awaiting Approval</div>
     </div>
     <div class="stat-card blue">
         <div class="value">{{ total_orders }}</div>
-        <div class="label">Jami buyurtmalar</div>
+        <div class="label">Total Orders</div>
     </div>
 </div>
 
 <div style="display:flex; flex-wrap:wrap; gap:20px;">
     <div class="card" style="flex: 1 1 300px;">
-        <h2>⚡ Tezkor harakatlar</h2>
+        <h2>⚡ Quick Actions</h2>
         <div style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
-            <a href="/admin/orders?filter_status=tolov_yuborildi" class="btn btn-success">💳 Tasdiq kutgan buyurtmalar</a>
+            <a href="/admin/orders?filter_status=tolov_yuborildi" class="btn btn-success">💳 Orders Awaiting Approval</a>
             <a href="/admin/knowledge" class="btn btn-primary">📚 Knowledge Base</a>
-            <a href="/admin/escalations?filter_status=pending" class="btn btn-warning">🔔 Kutilayotgan murojаatlar</a>
-            <a href="/admin/settings" class="btn btn-secondary">⚙️ System prompt</a>
+            <a href="/admin/escalations?filter_status=pending" class="btn btn-warning">🔔 Pending Requests</a>
+            <a href="/admin/settings" class="btn btn-secondary">⚙️ System Prompt</a>
         </div>
     </div>
 
     <div class="card" style="flex: 1 1 300px;">
-        <h2>📖 Buyurtma buyruqlari (bot orqali)</h2>
+        <h2>📖 Order Commands (via Telegram)</h2>
         <div style="font-size:13px; line-height:2; color:#555;">
-            <code>/tasdiqla 5</code> — Buyurtma #5 ni tasdiqlash<br>
-            <code>/radet 5 sabab</code> — Buyurtma #5 ni rad etish<br>
-            <code>/reply USER_ID matn</code> — Foydalanuvchiga javob<br>
+            <code>/approve 5</code> — Approve order #5<br>
+            <code>/reject 5 reason</code> — Reject order #5<br>
+            <code>/reply USER_ID text</code> — Reply to a user<br>
             <br>
-            <b>Admin panel orqali:</b> "Buyurtmalar" bo'limiga o'ting.
+            <b>Via Admin Panel:</b> Go to the "Orders" section.
         </div>
     </div>
 </div>

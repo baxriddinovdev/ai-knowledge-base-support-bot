@@ -1,13 +1,17 @@
 """
-bot/handlers.py — Barcha Telegram handler'lar.
+bot/handlers.py — All Telegram message handlers.
 
 Yangi funksiyalar:
   - /admin   — admin statistika (faqat ADMIN_CHAT_ID uchun)
-  - Majburiy kanal a'zoligi tekshiruvi
+  - Required channel subscription tekshiruvi
   - Broadcast yuborish logikasi
+  - Meta-savol filtri (KB qidiruvini o'tkazib yuborish)
+  - Fuzzy escalation (xato yozilgan admin/operator so'zlari)
+  - Erkin matndan miqdor aniqlash ("nechta kerak?" konteksti)
 """
 
 import os
+import re
 import logging
 import asyncio
 from pathlib import Path
@@ -26,7 +30,7 @@ from database.db import get_sync_session
 from database import crud
 from database.models import EscalationStatus, OrderStatus
 from services.ai_provider import generate_response
-from services.rag_service import get_relevant_context
+from services.rag_service import get_relevant_context, is_meta_query
 from bot.keyboards import (
     get_main_menu_keyboard,
     get_escalation_keyboard,
@@ -78,7 +82,7 @@ def _get_required_channels() -> list[str]:
 
 async def _check_subscriptions(bot: Bot, user_id: int) -> list[str]:
     """
-    Foydalanuvchi majburiy kanallarga a'zo ekanini tekshiradi.
+    Checks if user is subscribed to required channels.
     Kanallar bazadan (admin paneldan o'rnatiladi) yoki .env dan olinadi.
     Returns: a'zo bo'lmagan kanallar ro'yxati (bo'sh list = hammaga a'zo)
     """
@@ -115,11 +119,39 @@ async def _require_subscription(message: Message, bot: Bot) -> bool:
     return False
 
 
-# ─── Yordamchi funksiyalar ────────────────────────────────────────────────────
+# ─── Helper functions ────────────────────────────────────────────────────
 
 def _check_escalation_keywords(text: str) -> bool:
-    lower = text.lower()
-    return any(kw.lower() in lower for kw in ESCALATION_KEYWORDS)
+    lower = text.lower().strip()
+    # Standard keyword check
+    if any(kw.lower() in lower for kw in ESCALATION_KEYWORDS):
+        return True
+    # Fuzzy tekshiruv: qisqa xabar (1-3 so'z) va admin/operator so'zlariga o'xshashlik
+    words = lower.split()
+    if 1 <= len(words) <= 3:
+        fuzzy_roots = ["admin", "operat", "damin", "damim", "admn", "adim"]
+        for w in words:
+            for root in fuzzy_roots:
+                # Levenshtein emas, oddiy substring yaqinlik
+                if root in w or w in root or _levenshtein(w, root) <= 2:
+                    logger.debug(f"Fuzzy escalation aniqlandi: '{w}' ~ '{root}'")
+                    return True
+    return False
+
+
+def _levenshtein(s1: str, s2: str) -> int:
+    """Calculates Levenshtein distance between two words (fuzzy matching uchun)."""
+    if len(s1) < len(s2):
+        return _levenshtein(s2, s1)
+    if not s2:
+        return len(s1)
+    prev = list(range(len(s2) + 1))
+    for i, c1 in enumerate(s1):
+        curr = [i + 1]
+        for j, c2 in enumerate(s2):
+            curr.append(min(prev[j + 1] + 1, curr[j] + 1, prev[j] + (c1 != c2)))
+        prev = curr
+    return prev[-1]
 
 
 async def _notify_admin(bot: Bot, user_id: int, user_message: str, escalation_id: int) -> None:
@@ -142,7 +174,7 @@ async def _notify_admin(bot: Bot, user_id: int, user_message: str, escalation_id
 
 
 async def _handle_escalation(message: Message, bot: Bot, user_id: int, user_message: str, state: FSMContext) -> None:
-    """Foydalanuvchini operator xabar yozish holatiga o'tkazadi."""
+    """Sets user to operator message writing state."""
     try:
         await state.set_state(UserStates.waiting_for_operator_message)
         await message.answer(
@@ -290,7 +322,7 @@ async def cmd_admin_stats(message: Message) -> None:
         )
     except Exception as e:
         logger.error(f"/admin stats xatosi: {e}", exc_info=True)
-        await message.answer("Statistikani olishda xato.")
+        await message.answer("Statisticsni olishda xato.")
 
 
 # ─── /reply, /tasdiqla, /radet (admin buyruqlari) ────────────────────────────
@@ -397,7 +429,7 @@ async def cmd_radet(message: Message, bot: Bot) -> None:
             return
         matn = f"❌ <b>To'lovingiz tasdiqlanmadi.</b>\n\n📦 Buyurtma #{order.id}: {order.mahsulot_nomi}\n"
         if sabab:
-            matn += f"\n📝 Sabab: {sabab}\n"
+            matn += f"\n📝 Reason: {sabab}\n"
         matn += "\nOperator bilan bog'laning."
         try:
             await bot.send_message(chat_id=order.user_id, text=matn, parse_mode="HTML", reply_markup=get_main_menu_keyboard())
@@ -597,7 +629,7 @@ async def handle_operator_message(message: Message, bot: Bot, state: FSMContext)
     """Foydalanuvchi operatorga xabar yozganda — escalation yaratib, state ni tozalaydi."""
     try:
         user_text = message.text.strip()
-        if user_text == "❌ Bekor qilish":
+        if user_text == "❌ Cancel":
             await state.clear()
             await message.answer("Bekor qilindi.", reply_markup=get_main_menu_keyboard())
             return
@@ -647,7 +679,7 @@ async def start_order(message: Message, bot: Bot, state: FSMContext) -> None:
 
 @router.message(OrderStates.waiting_product, F.text)
 async def order_product_received(message: Message, state: FSMContext) -> None:
-    if message.text == "❌ Bekor qilish":
+    if message.text == "❌ Cancel":
         await state.clear()
         await message.answer("Bekor qilindi.", reply_markup=get_main_menu_keyboard())
         return
@@ -658,7 +690,7 @@ async def order_product_received(message: Message, state: FSMContext) -> None:
 
 @router.message(OrderStates.waiting_quantity, F.text)
 async def order_quantity_received(message: Message, state: FSMContext, bot: Bot) -> None:
-    if message.text == "❌ Bekor qilish":
+    if message.text == "❌ Cancel":
         await state.clear()
         await message.answer("Bekor qilindi.", reply_markup=get_main_menu_keyboard())
         return
@@ -682,7 +714,7 @@ async def order_quantity_received(message: Message, state: FSMContext, bot: Bot)
 
 @router.message(OrderStates.waiting_for_phone)
 async def order_phone_received(message: Message, state: FSMContext, bot: Bot) -> None:
-    if message.text == "❌ Bekor qilish":
+    if message.text == "❌ Cancel":
         await state.clear()
         await message.answer("Bekor qilindi.", reply_markup=get_main_menu_keyboard())
         return
@@ -764,7 +796,7 @@ async def order_payment_photo(message: Message, state: FSMContext, bot: Bot) -> 
 
 @router.message(OrderStates.waiting_payment, F.text)
 async def order_payment_text(message: Message, state: FSMContext) -> None:
-    if message.text == "❌ Bekor qilish":
+    if message.text == "❌ Cancel":
         data = await state.get_data()
         if data.get("order_id"):
             with get_sync_session() as db:
@@ -775,7 +807,7 @@ async def order_payment_text(message: Message, state: FSMContext) -> None:
     await message.answer("📸 Iltimos, to'lov cheki <b>rasmini</b> yuboring.", parse_mode="HTML")
 
 
-# ─── Asosiy matn handler ─────────────────────────────────────────────────────
+# ─── Main text handler ─────────────────────────────────────────────────────
 
 @router.message(F.text)
 async def handle_text_message(message: Message, bot: Bot, state: FSMContext) -> None:
@@ -785,7 +817,7 @@ async def handle_text_message(message: Message, bot: Bot, state: FSMContext) -> 
         if not user_text:
             return
 
-        # Kanal tekshiruvi
+        # Channel check
         if not await _require_subscription(message, bot):
             return
 
@@ -798,12 +830,45 @@ async def handle_text_message(message: Message, bot: Bot, state: FSMContext) -> 
         if current_state == UserStates.waiting_for_operator.state:
             await state.clear()  # Legacy holatni tozalash, AI davom etsin
 
-        # Bloklangan foydalanuvchini tekshirish
+        # ── MUAMMO 3 FIX: Erkin matn orqali yozilgan miqdor ─────────────────
+        # Agar foydalanuvchi faqat raqam yozsa va oldingi bot xabarida
+        # "nechta" so'zi bo'lsa — bu miqdor sifatida qabul qilinadi
+        if re.match(r'^\d+$', user_text):
+            state_data = await state.get_data()
+            last_product = state_data.get("last_mentioned_product")
+            asked_quantity = state_data.get("asked_quantity_for_product")
+            if last_product and asked_quantity:
+                quantity = int(user_text)
+                if 1 <= quantity <= 999:
+                    logger.info(
+                        f"Erkin matndan miqdor aniqlandi: {quantity} dona, "
+                        f"mahsulot: '{last_product}', user_id={user_id}"
+                    )
+                    # FSM orqali buyurtmani boshlash
+                    await state.update_data(
+                        mahsulot_nomi=last_product,
+                        miqdor=quantity,
+                        last_mentioned_product=None,
+                        asked_quantity_for_product=None,
+                    )
+                    await state.set_state(OrderStates.waiting_for_phone)
+                    from bot.keyboards import get_phone_keyboard
+                    await message.answer(
+                        f"✅ <b>{last_product}</b> — {quantity} dona\n\n"
+                        f"📱 Buyurtmangizni tasdiqlash uchun telefon raqamingizni yuboring "
+                        f"(masalan: +998901234567)\nYoki pastdagi tugmani bosib raqamingizni ulashing.",
+                        parse_mode="HTML",
+                        reply_markup=get_phone_keyboard()
+                    )
+                    return
+        # ── MUAMMO 3 FIX tugadi ───────────────────────────────────────────────
+
+        # Check blocked user
         with get_sync_session() as db:
             is_blocked = crud.is_user_blocked(db, user_id)
             
         if is_blocked:
-            admin_username = "@jasurbek5752"
+            admin_username = "@your_admin_username"
             await message.answer(
                 f"Siz vaqtincha bloklangansiz. AI bilan suhbat funksiyasi o'chirilgan.\n"
                 f"Boshqa funksiyalar (buyurtma, operator bilan bog'lanish) ishlaydi.\n"
@@ -814,11 +879,14 @@ async def handle_text_message(message: Message, bot: Bot, state: FSMContext) -> 
         await bot.send_chat_action(chat_id=message.chat.id, action="typing")
         loop = asyncio.get_running_loop()
 
+        # Meta-savol uchun KB qidiruvini o'tkazib yuboramiz (MUAMMO 1 FIX)
+        skip_kb = is_meta_query(user_text)
+
         def _db_ops():
             with get_sync_session() as db:
                 crud.save_message(db, user_id, "user", user_text)
                 history = crud.get_conversation_history(db, user_id)
-                knowledge_ctx = get_relevant_context(db, user_text)
+                knowledge_ctx = "" if skip_kb else get_relevant_context(db, user_text)
                 system_prompt = crud.get_system_prompt(db)
             return history, knowledge_ctx, system_prompt
 
@@ -843,7 +911,7 @@ async def handle_text_message(message: Message, bot: Bot, state: FSMContext) -> 
                 needs_escalation = False
                 usage = {}
             
-            # Token sarfini bazaga saqlash
+            # Save token usage to database
             if usage and usage.get("total", 0) > 0:
                 with get_sync_session() as db:
                     crud.create_token_usage(
@@ -860,6 +928,38 @@ async def handle_text_message(message: Message, bot: Bot, state: FSMContext) -> 
                 crud.save_message(db, user_id, "assistant", ai_response)
 
         await loop.run_in_executor(None, _save)
+
+        # ── MUAMMO 3 FIX: AI mahsulot narxini ko'rsatib "nechta kerak?" desa ─
+        # Javobda "nechta" so'zi bo'lsa va suhbatda mahsulot nomi aytilgan bo'lsa,
+        # keyingi xabarni miqdor sifatida qabul qilish uchun state'ga yozamiz
+        ai_lower = ai_response.lower()
+        if any(kw in ai_lower for kw in ["nechta kerak", "nechta olmoqchi", "nechta buyurtma", "nechta dona"]):
+            # Oxirgi foydalanuvchi xabaridan mahsulot nomini olish
+            last_user_msg = next(
+                (m["content"] for m in reversed(history) if m["role"] == "user"),
+                user_text
+            )
+            # Avvalgi user xabari meta-savol (salom, rahmat) bo'lmasligi kerak
+            # Aks holda mahsulot nomi o'rniga "salom" yozilib qoladi
+            if is_meta_query(last_user_msg):
+                logger.debug(f"'Nechta kerak?' lekin oxirgi xabar meta-savol, saqlamnadi: '{last_user_msg[:50]}'")
+            else:
+                # Meta-savol emas — mahsulot nomi sifatida saqlaymiz
+                # Xabardan salomlashish/qisqa prefixlarni olib tashlaymiz
+                clean_product = re.sub(
+                    r'^(salom|assalomu alaykum|assalamu alaykum|salommi|'
+                    r'xayrli kun|xayrli tong|xayrli kech|'
+                    r'hi|hello|hey|rahmat|tashakkur|raxmat|ok|okk|yaxshi)[\s,!.]*',
+                    '', last_user_msg, flags=re.IGNORECASE
+                ).strip()
+                if not clean_product:
+                    clean_product = last_user_msg
+                await state.update_data(
+                    last_mentioned_product=clean_product[:200],
+                    asked_quantity_for_product=True,
+                )
+                logger.debug(f"'Nechta kerak?' holati saqlandi: mahsulot='{clean_product[:50]}'")
+        # ── MUAMMO 3 FIX tugadi ───────────────────────────────────────────────
 
         if needs_escalation:
             await message.answer(ai_response, parse_mode="HTML", reply_markup=get_escalation_keyboard())

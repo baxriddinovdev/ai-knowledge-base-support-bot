@@ -1,5 +1,5 @@
 """
-config.py — Barcha sozlamalar, environment variable'lardan o'qiydi.
+config.py — All configuration read from environment variables.
 
 SHABLON ARXITEKTURASI:
   - Bu fayl hech qachon o'zgartirilmaydi
@@ -13,8 +13,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# ─── Placeholder qiymatlar ro'yxati ─────────────────────────────────────────
-# Agar .env da shu qiymatlar bo'lsa, "to'ldirilmagan" deb hisoblanadi
+# ─── Placeholder values list ─────────────────────────────────────────
+# If .env contains these values, "to'ldirilmagan" deb hisoblanadi
 _PLACEHOLDER_VALUES = {
     "BU_YERGA_TOKEN_QOYING",
     "BU_YERGA_API_KEY_QOYING",
@@ -91,19 +91,33 @@ HOST: str = "0.0.0.0"
 MAX_CONVERSATION_HISTORY: int = 10
 
 ESCALATION_KEYWORDS: list[str] = [
+    # Asosiy so'zlar
     "operator", "odam", "jonli agent", "yordam kerak",
     "manager", "rahbar", "insonla gaplash", "real odam",
     "support", "help", "human", "agent", "xodim", "mutaxassis",
+    # Admin so'zi va xato yozilishlari
+    "admin", "adminga", "admini", "admine",
+    "damin", "damim", "adim", "admn",
+    # Operator xato yozilishlari
+    "opertor", "oprator", "opеrator", "aperator", "opreator",
+    # "kerak" bilan birikma (fuzzy)
+    "admin kerak", "operator kerak", "odam kerak",
+    "admim kerak", "damin kerak", "admn kerak",
+    # Inglizcha variantlar
+    "need human", "need operator", "need admin", "real person",
+    # Qo'shimcha o'zbekcha iboralar
+    "odam bilan gaplashmoqchiman", "odam bilan gaplashtir",
+    "tirik odam", "jonli odam", "real odam kerak",
 ]
 
-# ─── To'lov rekvizitlari ──────────────────────────────────────────────────────
+# ─── Payment details ──────────────────────────────────────────────────────
 # Buyurtma bergan foydalanuvchiga ko'rsatiladigan to'lov ma'lumotlari
 PAYMENT_DETAILS: str = _get(
     "PAYMENT_DETAILS",
     "To'lov uchun: Karta raqami: 8600 0000 0000 0000 (Ism Familiya)\nSumma to'langach, chek rasmini yuboring.",
 )
 
-# ─── Majburiy kanal a'zoligi ─────────────────────────────────────────────────
+# ─── Required channel subscription ─────────────────────────────────────────────────
 # Vergul bilan: @kanal1,@kanal2 — bo'sh qolsa funksiya o'chirilgan
 _raw_channels: str = _get("REQUIRED_CHANNELS", "")
 REQUIRED_CHANNELS: list[str] = (
@@ -122,14 +136,14 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-# ─── Validatsiya ─────────────────────────────────────────────────────────────
+# ─── Validation ─────────────────────────────────────────────────────────────
 
-# ─── Volume tekshiruvi ──────────────────────────────────────────────────────
+# ─── Volume check ──────────────────────────────────────────────────────
 
 def check_database_volume_warning() -> None:
     """
-    Railway'da Volume ulanmaganini aniqlash uchun tekshiruv.
-    DB fayl yangi yoki bo'sh bo'lsa ogohlantirish chiqaradi.
+    Check if Railway Volume is not mounted.
+    Warns if DB file is new or empty.
     """
     from pathlib import Path
 
@@ -156,12 +170,12 @@ def check_database_volume_warning() -> None:
 
 def validate_config() -> tuple[bool, list[str]]:
     """
-    Barcha majburiy sozlamalarni tekshiradi.
+    Validates all required settings.
 
     Returns:
         (ok: bool, xatolar: list[str])
-        ok=True bo'lsa hamma narsa to'g'ri.
-        ok=False bo'lsa xatolar ro'yxatida nima to'ldirilmagan ko'rsatilgan.
+        ok=True means everything is correct.
+        ok=False shows errors list with missing items.
     """
     xatolar = []
 
@@ -189,7 +203,7 @@ def validate_config() -> tuple[bool, list[str]]:
             "   → .env faylida:  ADMIN_CHAT_ID=123456789"
         )
 
-    # Xavfsizlik ogohlantirishlari
+    # Security ogohlantirishlari
     if ADMIN_PANEL_PASSWORD in ("changeme123", "admin", "password", "12345678"):
         logger.warning(
             "⚠️  XAVFSIZLIK: ADMIN_PANEL_PASSWORD juda oddiy! "
@@ -206,7 +220,7 @@ def validate_config() -> tuple[bool, list[str]]:
 
 
 def print_config_errors(xatolar: list[str]) -> None:
-    """Konfiguratsiya xatolarini konsolga chiqaradi."""
+    """Configuration xatolarini konsolga chiqaradi."""
     print("\n" + "═" * 60)
     print("  ⛔ BOT KONFIGURATSIYA XATOSI")
     print("═" * 60)

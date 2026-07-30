@@ -1,5 +1,5 @@
 """
-services/encryption.py — Fernet shifrlash xizmati.
+services/encryption.py — Fernet encryption service.
 
 Foydalanish:
   - bot_config jadvalida saqlangan BOT_TOKEN, API_KEY kabi maxfiy qiymatlar

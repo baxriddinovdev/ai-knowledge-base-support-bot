@@ -15,9 +15,9 @@
 
 <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px;">
 
-    <!-- Yangi yozuv qo'shish -->
+    <!-- New yozuv qo'shish -->
     <div class="card">
-        <h2>➕ Yangi yozuv qo'shish</h2>
+        <h2>➕ New yozuv qo'shish</h2>
         <form method="POST" action="/admin/knowledge/add">
             <div class="form-group">
                 <label>Sarlavha *</label>
@@ -28,7 +28,7 @@
                 <textarea name="content" rows="4" placeholder="Bot savollarga shu ma'lumotga asoslanib javob beradi." required></textarea>
             </div>
             <div class="form-group">
-                <label>Kalit so'zlar (vergul bilan)</label>
+                <label>Key so'zlar (vergul bilan)</label>
                 <input type="text" name="keywords" placeholder="narx, mahsulot, chegirma">
             </div>
             <button type="submit" class="btn btn-success">✅ Qo'shish</button>
@@ -57,18 +57,18 @@
     </div>
 </div>
 
-<!-- Mavjud yozuvlar -->
+<!-- Existing yozuvlar -->
 <div class="card">
-    <h2>📋 Mavjud yozuvlar ({{ entries|length }} ta)</h2>
+    <h2>📋 Existing yozuvlar ({{ entries|length }} ta)</h2>
     {% if entries %}
     <table>
         <thead>
             <tr>
                 <th style="width:40px">#</th>
                 <th>Sarlavha</th>
-                <th>Kalit so'zlar</th>
-                <th>Yangilangan</th>
-                <th style="width:150px">Amallar</th>
+                <th>Key so'zlar</th>
+                <th>Newlangan</th>
+                <th style="width:150px">Actionlar</th>
             </tr>
         </thead>
         <tbody>
