@@ -67,9 +67,28 @@ A multilingual AI-powered customer support bot for Telegram with built-in knowle
  └─────────────┘
 ```
 
+
 ## Screenshots
 
-> *Screenshots coming soon. The admin panel is accessible at `/admin/` and includes Dashboard, Knowledge Base editor, Settings, Bot Configuration, User management, Orders, and Escalations.*
+### Dashboard
+
+![Dashboard](assets/dashboard.png)
+
+### Knowledge Base
+
+![Knowledge Base](assets/knowledge-base.png)
+
+### Telegram Chat
+
+![Telegram Chat](assets/telegram-chat.png)
+
+### Orders
+
+![Orders](assets/orders.png)
+
+### Settings
+
+![Settings](assets/settings.png)
 
 ## Installation
 
